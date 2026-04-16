@@ -1,0 +1,21 @@
+// main command
+gcc
+
+// source files
+src/main.c
+src/helper.c
+src/ui/button.c
+src/ui/label.c
+src/fonts.c
+
+// output
+-o fishmania
+
+// linking
+-lraylib
+-lGL
+-lm
+-lpthread
+-ldl
+-lrt
+-lX11
