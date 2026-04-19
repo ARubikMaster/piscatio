@@ -1,4 +1,5 @@
 #include<raylib.h>
+#include<stdio.h>
 
 struct Player {
     int x;
@@ -11,6 +12,10 @@ struct Player {
 
 Texture playerSprite;
 Texture runFrames[2];
+float runTimer;
+float currentTime;
+int runFrame = 0;
+float frameTime = 1.2f;
 
 struct Player initPlayer(int x, int y) {
     struct Player player;
@@ -25,6 +30,9 @@ struct Player initPlayer(int x, int y) {
     playerSprite = LoadTexture("assets/art/player/crane.png");
     runFrames[0] = LoadTexture("assets/art/player/run1.png");
     runFrames[1] = LoadTexture("assets/art/player/run2.png");
+
+    currentTime = GetTime();
+    runTimer = currentTime + frameTime;
 
     return player;
 }
@@ -53,7 +61,18 @@ void updatePlayer(struct Player *player) {
     player->moving = moving;
     player->x += x_offset;
     player->y += y_offset;
-}
+    
+    currentTime = GetTime();
+    int remainingTime = runTimer - currentTime;
+
+    if (remainingTime <= 0) {
+        runFrame++;
+        runTimer = currentTime + frameTime;
+    }
+    if (runFrame > 1) {
+        runFrame = 0;
+    }
+}   
 
 void drawPlayer(struct Player player) {
     // this is just temporary
@@ -62,7 +81,7 @@ void drawPlayer(struct Player player) {
     Texture frame = playerSprite;
 
     if (player.moving) {
-        frame = runFrames[0];
+        frame = runFrames[runFrame];
     }
 
     DrawTexture(frame, player.x, player.y, WHITE);
