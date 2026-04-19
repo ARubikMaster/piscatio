@@ -10,7 +10,7 @@ struct Player {
 };
 
 Texture playerSprite;
-Texture runFrames[1];
+Texture runFrames[2];
 
 struct Player initPlayer(int x, int y) {
     struct Player player;
@@ -24,6 +24,7 @@ struct Player initPlayer(int x, int y) {
 
     playerSprite = LoadTexture("assets/art/player/crane.png");
     runFrames[0] = LoadTexture("assets/art/player/run1.png");
+    runFrames[1] = LoadTexture("assets/art/player/run2.png");
 
     return player;
 }
@@ -58,5 +59,11 @@ void drawPlayer(struct Player player) {
     // this is just temporary
     // TODO: make player sprites and draw them
 
-    DrawTexture(playerSprite, player.x, player.y, WHITE);
+    Texture frame = playerSprite;
+
+    if (player.moving) {
+        frame = runFrames[0];
+    }
+
+    DrawTexture(frame, player.x, player.y, WHITE);
 }
