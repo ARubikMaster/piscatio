@@ -1,17 +1,21 @@
-// main command
 gcc
 
-// source files
+// SOURCE FILES
 src/main.c
 src/helper.c
+
+// ui
 src/ui/button.c
 src/ui/label.c
 src/fonts.c
 
-// output
+// entities
+src/entities/player.c
+
+// OUTPUT
 -o fishmania
 
-// linking
+// LINKING
 -lraylib
 -lGL
 -lm
@@ -19,3 +23,6 @@ src/fonts.c
 -ldl
 -lrt
 -lX11
+
+// DEBUGGING
+-g

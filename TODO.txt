@@ -1,0 +1,10 @@
+[ ] 1: Protagonist sketches
+[ ] 2: Protagonist assets
+[ ] 3: Map element sketches
+[ ] 4: Map elements assets
+[ ] 5: Map building
+[ ] 6: Map collisions
+[ ] 7: Player controls & collision
+[ ] 8: Nice looking water
+[ ] 9: Effects for water
+[ ] 10: Cast fishing rod

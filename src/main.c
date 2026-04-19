@@ -2,6 +2,7 @@
 #include<stdbool.h>
 #include<stdio.h>
 
+#include"entities/player.h"
 #include"ui/button.h"
 #include"ui/label.h"
 #include"fonts.h"
@@ -18,12 +19,12 @@ enum States {
 struct GameState {
     int WINDOW_WIDTH;
     int WINDOW_HEIGHT;
-    bool FULLSCREEN;
     char *NAME;
     enum States STATE;
 };
 
 struct GameState gameState;
+struct Player player;
 
 bool shouldQuit = false;
 
@@ -31,18 +32,26 @@ void play() { gameState.STATE = GAME; }
 void options() { gameState.STATE = OPTIONS; }
 void quit() { shouldQuit = true; }
 void menu() { gameState.STATE = MAIN_MENU; }
-void fullscreen() { gameState.FULLSCREEN = !gameState.FULLSCREEN; }
 
 int main(void) {
     // gameState initialization
     gameState.WINDOW_WIDTH = 1200;
     gameState.WINDOW_HEIGHT = 800;
-    gameState.FULLSCREEN = true;
     gameState.NAME = "Fishmania";
     gameState.STATE = MAIN_MENU;
 
     InitWindow(gameState.WINDOW_WIDTH, gameState.WINDOW_HEIGHT, gameState.NAME); 
     initFonts();
+
+    // Camera
+    Camera2D camera = { 0 };
+    camera.target = (Vector2){ 0, 0 };
+    camera.offset = (Vector2){ 0, 0 };
+    camera.rotation = 0.0f;
+    camera.zoom = 1.0f;
+
+    // Player init
+    player = initPlayer(0, 0);
 
     // Main menu ui
     struct Label titleLabel = initLabel(0.5f, 0.25f, "FISHMANIA", WHITE, 100.0f, sekuya);
@@ -58,16 +67,12 @@ int main(void) {
     struct Button menuButton = initButton(0.10f, 0.10f, 0.35f, 0.1f, "Menu", 0.7f, WHITE, (Color){50, 50, 50, 255}, 
             (Color){150, 150, 150, 255}, menu, chicoree);
     struct Button fullscreenButton = initButton(0.55f, 0.10f, 0.35f, 0.1f, "Fullscreen", 0.7f, WHITE, (Color){50, 50, 50, 255}, 
-            (Color){150, 150, 150, 255}, fullscreen, chicoree);
+            (Color){150, 150, 150, 255}, ToggleFullscreen, chicoree);
 
     while (!WindowShouldClose() && !shouldQuit) {
         MouseCursor cursor = MOUSE_CURSOR_ARROW;
         int mouseX = GetMouseX();
         int mouseY = GetMouseY();
-
-        if (gameState.FULLSCREEN != IsWindowFullscreen()) {
-            ToggleFullscreen();
-        }
 
         int DisplayWidth = GetRenderWidth();
         int DisplayHeight = GetRenderHeight();
@@ -84,6 +89,12 @@ int main(void) {
         else if (gameState.STATE == OPTIONS) {
             updateButton(&menuButton, mouseX, mouseY, &cursor);
             updateButton(&fullscreenButton, mouseX, mouseY, &cursor);
+        }
+        else if (gameState.STATE == GAME) {
+            updatePlayer(&player);
+
+            camera.target = (Vector2){ player.x + player.w/2, player.y + player.h/2};
+            camera.offset = (Vector2){ GetRenderWidth() / 2, GetRenderHeight() / 2 };
         }
 
         SetMouseCursor(cursor);
@@ -102,6 +113,17 @@ int main(void) {
             else if (gameState.STATE == OPTIONS) {
                 drawButton(menuButton, mouseX, mouseY);
                 drawButton(fullscreenButton, mouseX, mouseY);
+            }
+            else if (gameState.STATE == GAME) {
+                ClearBackground(WHITE);
+
+                BeginMode2D(camera);
+
+                    drawPlayer(player);
+
+                EndMode2D();
+
+                // any ui goes here
             }
 
         EndDrawing();
