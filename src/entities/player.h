@@ -7,8 +7,8 @@ struct Player {
     int x;
     int y;
     int w;
-    int w_run;
     int h;
+    int speed;
     bool moving;
 };
 

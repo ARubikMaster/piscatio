@@ -93,7 +93,7 @@ int main(void) {
         else if (gameState.STATE == GAME) {
             updatePlayer(&player);
 
-            camera.target = (Vector2){ player.x + (player.moving ? player.w_run : player.w)/2, player.y + player.h/2};
+            camera.target = (Vector2){ player.x + player.w/2, player.y + player.h/2};
             camera.offset = (Vector2){ GetRenderWidth() / 2, GetRenderHeight() / 2 };
         }
 
@@ -119,6 +119,7 @@ int main(void) {
 
                 BeginMode2D(camera);
 
+                    DrawRectangle(0, 0, 100, 100, RED);
                     drawPlayer(player);
 
                 EndMode2D();
