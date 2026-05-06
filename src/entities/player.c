@@ -1,5 +1,11 @@
 #include<raylib.h>
 #include<stdio.h>
+#define MAX_FRAMES_RUN 47 // starting at 0!
+#define RUN_SPRITESHEET_COLUMNS 6
+#define MAX_FRAMES_IDLE 95
+#define IDLE_SPRITESHEET_COLUMNS 8
+
+#include"../helper.h"
 
 struct Player {
     int x;
@@ -10,30 +16,43 @@ struct Player {
     bool moving;
 };
 
-Texture playerSprite;
-Texture runFrames[2];
-float runTimer;
-float currentTime;
-int runFrame = 0;
-float frameTime = 1.2f;
+Texture runSpritesheet;
+Texture idleSpritesheet;
+
+Texture currentTexture;
+
+int frame = 0;
+
+Rectangle frameRect;
+
 bool flip_x = false;
+
+double lastFrameTime = 0;
+double frameDuration = 0.041;
+
+enum PlayerAnim {
+    IDLE,
+    RUN,
+};
+
+enum PlayerAnim playerAnim = IDLE;
 
 struct Player initPlayer(int x, int y) {
     struct Player player;
 
     player.x = x;
     player.y = y;
-    player.w = 265;
-    player.h = 300;
+    player.w = 500;
+    player.h = 500;
     player.moving = false;
-    player.speed = 800;
+    player.speed = 1000;
 
-    playerSprite = LoadTexture("assets/art/player/crane.png");
-    runFrames[0] = LoadTexture("assets/art/player/run1.png");
-    runFrames[1] = LoadTexture("assets/art/player/run2.png");
+    runSpritesheet = LoadTexture("assets/art/player/spritesheets/run.png");
+    idleSpritesheet = LoadTexture("assets/art/player/spritesheets/idle.png");
 
-    currentTime = GetTime();
-    runTimer = currentTime + frameTime;
+    currentTexture = idleSpritesheet;
+
+    lastFrameTime = GetTime();
 
     return player;
 }
@@ -64,29 +83,41 @@ void updatePlayer(struct Player *player) {
     player->moving = moving;
     player->x += x_offset;
     player->y += y_offset;
-    
-    currentTime = GetTime();
-    int remainingTime = runTimer - currentTime;
 
-    if (remainingTime <= 0) {
-        runFrame++;
-        runTimer = currentTime + frameTime;
+    int currentMax = 0;
+    int currentColumns = 0;
+
+    if (player->moving) {
+        playerAnim = RUN;
+        currentMax = MAX_FRAMES_RUN;
+        currentColumns = RUN_SPRITESHEET_COLUMNS;
+        currentTexture = runSpritesheet;
     }
-    if (runFrame > 1) {
-        runFrame = 0;
+    else {
+        playerAnim = IDLE;
+        currentMax = MAX_FRAMES_IDLE;
+        currentColumns = IDLE_SPRITESHEET_COLUMNS;
+        currentTexture = idleSpritesheet;
     }
+
+    if (lastFrameTime + frameDuration <= currentTime) {
+        frame++;
+        lastFrameTime = GetTime();
+    }
+    if (frame > currentMax) {
+        frame = 0;
+    }
+
+    int x = frame % currentColumns * 500;
+    int y = frame / currentColumns * 500;
+
+
+    frameRect = (Rectangle){ x, y, 500 * (flip_x ? -1 : 1), 500 };
 }   
 
 void drawPlayer(struct Player player) {
     // this is just temporary
     // TODO: make player sprites and draw them
-
-    Texture frame = playerSprite;
-
-    if (player.moving) {
-        frame = runFrames[runFrame];
-    }
-
-    //DrawTexture(frame, player.x, player.y, WHITE);
-    DrawTextureRec(frame, (Rectangle){0, 0, player.w * (flip_x ? -1 : 1), player.h}, (Vector2){player.x, player.y}, WHITE);
+    
+    DrawTextureRec(currentTexture, frameRect, (Vector2){ player.x, player.y }, WHITE);
 }

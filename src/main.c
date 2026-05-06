@@ -1,11 +1,17 @@
 #include<raylib.h>
 #include<stdbool.h>
 #include<stdio.h>
+#include<stdlib.h>
 
 #include"entities/player.h"
 #include"ui/button.h"
 #include"ui/label.h"
 #include"fonts.h"
+#include"helper.h"
+
+#define TIME_CHANGE_RATE 1
+#define MAX_TIME 1440
+#define NOON 720
 
 int WINDOW_WIDTH = 1200;
 int WINDOW_HEIGHT = 800;
@@ -25,6 +31,10 @@ struct GameState {
 
 struct GameState gameState;
 struct Player player;
+Camera2D camera = { 0 };
+
+int time = NOON; // 0-1440, 0 is midnight, 720 is noon
+double lastTimeUpdate = 0;
 
 bool shouldQuit = false;
 
@@ -32,6 +42,57 @@ void play() { gameState.STATE = GAME; }
 void options() { gameState.STATE = OPTIONS; }
 void quit() { shouldQuit = true; }
 void menu() { gameState.STATE = MAIN_MENU; }
+
+Color timeToSkyColor(int time) {
+    int timeToNoon = time < NOON ? NOON - time : time - NOON;
+    float darkPercent = 1-(float)timeToNoon/(float)NOON;
+
+    int r = 50 * darkPercent;
+    int g = 153 * darkPercent;
+    int b = 204 * darkPercent;
+
+    r = r > 255 ? 255 : r;
+    g = g > 255 ? 255 : g;
+    b = b > 255 ? 255 : b;
+    r = r < 0   ? 0   : r;
+    g = g < 0   ? 0   : g;
+    b = b < 0   ? 0   : b;
+    
+    return (Color){r, g, b, 255};
+}
+
+void updateFrame(void) {
+    updateHelper();
+    updatePlayer(&player);
+    
+    if (currentTime - lastTimeUpdate >= TIME_CHANGE_RATE) {
+        lastTimeUpdate = GetTime();
+        time++;
+    }
+    if (time > MAX_TIME) {
+        time = 0;
+    }
+
+    camera.target = (Vector2){ player.x + player.w/2, player.y + player.h/2};
+    camera.offset = (Vector2){ GetRenderWidth() / 2, GetRenderHeight() / 2 };
+}
+
+void drawFrame(void) {
+    ClearBackground(timeToSkyColor(time));
+
+    BeginMode2D(camera);
+
+        DrawRectangle(0, 0, 100, 100, RED);
+        drawPlayer(player);
+
+    EndMode2D();
+
+    if (devMode) {
+        char buffer[50];
+        sprintf(buffer, "FPS:%d\nTime:%d\n%s", GetFPS(), time, version);
+        DrawText(buffer, 10, 10, 20, WHITE);
+    }
+}
 
 int main(void) {
     // gameState initialization
@@ -44,18 +105,17 @@ int main(void) {
     initFonts();
 
     // Camera
-    Camera2D camera = { 0 };
     camera.target = (Vector2){ 0, 0 };
     camera.offset = (Vector2){ 0, 0 };
     camera.rotation = 0.0f;
-    camera.zoom = 1.0f;
+    camera.zoom = 0.5f;
 
     // Player init
     player = initPlayer(0, 0);
 
     // Main menu ui
-    struct Label titleLabel = initLabel(0.5f, 0.25f, "FISHMANIA", WHITE, 100.0f, sekuya);
-    struct Label versionLabel = initLabel(0.05f, 0.95f, "v0.0.1", WHITE, 20.0f, chicoree);
+    struct Label titleLabel = initLabel(0.5f, 0.25f, "PISCATIO", WHITE, 100.0f, sekuya);
+    struct Label versionLabel = initLabel(0.07f, 0.95f, version, WHITE, 20.0f, chicoree);
     struct Button playButton = initButton(0.25f, 0.5f, 0.5f, 0.1f, "Play", 0.7f, WHITE, (Color){50, 50, 50, 255}, 
             (Color){150, 150, 150, 255}, play, chicoree);
     struct Button optionsButton = initButton(0.25f, 0.65f, 0.5f, 0.1f, "Options", 0.7f, WHITE, (Color){50, 50, 50, 255}, 
@@ -91,10 +151,7 @@ int main(void) {
             updateButton(&fullscreenButton, mouseX, mouseY, &cursor);
         }
         else if (gameState.STATE == GAME) {
-            updatePlayer(&player);
-
-            camera.target = (Vector2){ player.x + player.w/2, player.y + player.h/2};
-            camera.offset = (Vector2){ GetRenderWidth() / 2, GetRenderHeight() / 2 };
+            updateFrame();
         }
 
         SetMouseCursor(cursor);
@@ -115,16 +172,7 @@ int main(void) {
                 drawButton(fullscreenButton, mouseX, mouseY);
             }
             else if (gameState.STATE == GAME) {
-                ClearBackground(WHITE);
-
-                BeginMode2D(camera);
-
-                    DrawRectangle(0, 0, 100, 100, RED);
-                    drawPlayer(player);
-
-                EndMode2D();
-
-                DrawFPS(10, 10);
+                drawFrame();
             }
 
         EndDrawing();

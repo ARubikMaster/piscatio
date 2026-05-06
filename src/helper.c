@@ -15,3 +15,11 @@ bool collideRect(Rectangle rect1, Rectangle rect2) {
 
     return true;
 }
+
+double currentTime = 0;
+char *version = "v0.0.1 (ALPHA)";
+bool devMode = true;
+
+void updateHelper(void) {
+    currentTime = GetTime();
+}

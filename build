@@ -13,7 +13,7 @@ src/fonts.c
 src/entities/player.c
 
 // OUTPUT
--o fishmania
+-o piscatio
 
 // LINKING
 -lraylib
