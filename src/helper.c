@@ -17,7 +17,7 @@ bool collideRect(Rectangle rect1, Rectangle rect2) {
 }
 
 double currentTime = 0;
-char *version = "v0.0.1 (ALPHA)";
+char *version = "v0.0.2 (ALPHA)";
 bool devMode = true;
 
 void updateHelper(void) {

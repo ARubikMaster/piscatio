@@ -12,6 +12,9 @@ src/fonts.c
 // entities
 src/entities/player.c
 
+// world items
+src/world/water.c
+
 // OUTPUT
 -o piscatio
 

@@ -8,10 +8,12 @@
 #include"ui/label.h"
 #include"fonts.h"
 #include"helper.h"
+#include"world/water.h"
 
-#define TIME_CHANGE_RATE 1
+#define TIME_CHANGE_RATE 0.1
 #define MAX_TIME 1440
 #define NOON 720
+#define PHYSICS_TIMER 0.05 // 20tps for physics updates!
 
 int WINDOW_WIDTH = 1200;
 int WINDOW_HEIGHT = 800;
@@ -33,8 +35,12 @@ struct GameState gameState;
 struct Player player;
 Camera2D camera = { 0 };
 
+struct WaterArea waterArea;
+
 int time = NOON; // 0-1440, 0 is midnight, 720 is noon
 double lastTimeUpdate = 0;
+
+double lastPhysicsUpdate = 0;
 
 bool shouldQuit = false;
 
@@ -47,9 +53,9 @@ Color timeToSkyColor(int time) {
     int timeToNoon = time < NOON ? NOON - time : time - NOON;
     float darkPercent = 1-(float)timeToNoon/(float)NOON;
 
-    int r = 50 * darkPercent;
-    int g = 153 * darkPercent;
-    int b = 204 * darkPercent;
+    int r = 135 * darkPercent;
+    int g = 206 * darkPercent;
+    int b = 234 * darkPercent;
 
     r = r > 255 ? 255 : r;
     g = g > 255 ? 255 : g;
@@ -61,8 +67,20 @@ Color timeToSkyColor(int time) {
     return (Color){r, g, b, 255};
 }
 
+void updatePhysics(void) {
+    updateWaterArea(&waterArea);
+
+    lastPhysicsUpdate = GetTime();
+}
+
 void updateFrame(void) {
     updateHelper();
+
+    int physicsUpdateCount = (float)(currentTime-lastPhysicsUpdate)/(float)(PHYSICS_TIMER);
+    for (int i = 0; i < physicsUpdateCount; i++) {
+        updatePhysics();
+    }
+
     updatePlayer(&player);
     
     if (currentTime - lastTimeUpdate >= TIME_CHANGE_RATE) {
@@ -82,14 +100,14 @@ void drawFrame(void) {
 
     BeginMode2D(camera);
 
-        DrawRectangle(0, 0, 100, 100, RED);
+        drawWater(waterArea);
         drawPlayer(player);
 
     EndMode2D();
 
     if (devMode) {
         char buffer[50];
-        sprintf(buffer, "FPS:%d\nTime:%d\n%s", GetFPS(), time, version);
+        sprintf(buffer, "DEV INFO\n----------\nFPS:%d\n(%d,%d)\nTime:%d\n%s", GetFPS(), player.x, player.y, time, version);
         DrawText(buffer, 10, 10, 20, WHITE);
     }
 }
@@ -112,6 +130,11 @@ int main(void) {
 
     // Player init
     player = initPlayer(0, 0);
+
+    // Test water area
+    waterArea = initWaterArea(-1000, 500, 2000, 800);
+
+    lastPhysicsUpdate = GetTime();
 
     // Main menu ui
     struct Label titleLabel = initLabel(0.5f, 0.25f, "PISCATIO", WHITE, 100.0f, sekuya);
