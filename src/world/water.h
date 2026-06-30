@@ -7,7 +7,7 @@
 #include<stdlib.h>
 #include<stdio.h>
 
-#define COLUMN_WIDTH 2
+#define COLUMN_WIDTH 4 // we are zooming out by 2 anyways
 
 struct WaterColumn {
     int x;
@@ -16,6 +16,7 @@ struct WaterColumn {
     int h;
     float offset;
     float velocity;
+    float animOffset;
 };
 
 struct WaterArea {
@@ -24,6 +25,7 @@ struct WaterArea {
     int w;
     int h;
     struct WaterColumn *waterColumns;
+    bool active;
 };
 
 struct WaterArea initWaterArea(int x, int y, int w, int h);
@@ -33,5 +35,9 @@ void deInitWaterArea(struct WaterArea *waterArea);
 void updateWaterArea(struct WaterArea *waterArea);
 
 void drawWater(struct WaterArea waterArea);
+
+void splashWater(struct WaterArea *waterArea, int x, int w, int f);
+
+Rectangle collideFromArea(struct WaterArea waterArea);
 
 #endif

@@ -1,10 +1,11 @@
-#include "water.h"
 #include<raylib.h>
 #include<raymath.h>
 #include<stdlib.h>
 #include<stdio.h>
 
-#define COLUMN_WIDTH 2 // we are zooming out by 2 anyways
+#include"../helper.h"
+
+#define COLUMN_WIDTH 4 // we are zooming out by 2 anyways
 
 struct WaterColumn {
     int x;
@@ -13,6 +14,7 @@ struct WaterColumn {
     int h;
     float offset;
     float velocity;
+    float animOffset;
 };
 
 struct WaterColumn initWaterColumn(int x, int y, int w, int h) {
@@ -24,6 +26,7 @@ struct WaterColumn initWaterColumn(int x, int y, int w, int h) {
     waterColumn.h = h;
     waterColumn.offset = 0.0f;
     waterColumn.velocity = 0.0f;
+    waterColumn.animOffset = sin(((double)(x)+currentTime)/10);
 
     return waterColumn;
 }
@@ -34,6 +37,7 @@ struct WaterArea {
     int w;
     int h;
     struct WaterColumn *waterColumns;
+    bool active;
 };
 
 struct WaterArea initWaterArea(int x, int y, int w, int h) {
@@ -42,6 +46,7 @@ struct WaterArea initWaterArea(int x, int y, int w, int h) {
     waterArea.y = y;
     waterArea.w = w;
     waterArea.h = h;
+    waterArea.active = true;
 
     int columnCount = w/COLUMN_WIDTH;
 
@@ -55,10 +60,9 @@ struct WaterArea initWaterArea(int x, int y, int w, int h) {
        waterArea.waterColumns[i] = initWaterColumn(x + i*COLUMN_WIDTH, waterArea.y, COLUMN_WIDTH, waterArea.h); 
     }
 
-    for (int i = w/4-100; i < w/4+100; i++) {
-        struct WaterColumn *waterColumn = &waterArea.waterColumns[i];
-        waterColumn->velocity = -20;
-    }
+    //for (int i = w/8-50; i < w/8+50; i++) {
+    //    struct WaterColumn *waterColumn = &waterArea.waterColumns[i];
+    //}
 
     return waterArea;
 }
@@ -83,6 +87,7 @@ void updateWaterArea(struct WaterArea *waterArea) {
 
         waterColumn->velocity += acceleration;
         waterColumn->offset += waterColumn->velocity;
+        waterColumn->animOffset = sin(((double)(waterColumn->x))/8-currentTime*5)*3;
     }
 
     float leftDeltas[columnCount];
@@ -121,7 +126,42 @@ void drawWater(struct WaterArea waterArea) {
     for (int i = 0; i < columnCount; i++) {
         struct WaterColumn waterColumn = waterArea.waterColumns[i];
 
-        DrawRectangle(waterArea.x + COLUMN_WIDTH*i, waterArea.y - waterColumn.offset, 
-                COLUMN_WIDTH, waterArea.h + waterColumn.offset, BLUE);
+        DrawRectangle(waterArea.x + COLUMN_WIDTH*i, waterArea.y - waterColumn.offset + waterColumn.animOffset, 
+                COLUMN_WIDTH, waterArea.h + waterColumn.offset - waterColumn.animOffset, (Color){ 32, 159, 210, 255 });
+        DrawRectangle(waterArea.x + COLUMN_WIDTH*i, waterArea.y - waterColumn.offset + waterColumn.animOffset, 
+                COLUMN_WIDTH, 8, (Color){ 255, 255, 255, 255 });
     }
+}
+
+void splashWater(struct WaterArea *waterArea, int x, int w, int f) {
+    int columnCount = waterArea->w / COLUMN_WIDTH;
+    
+    for (int i = 0; i < columnCount; i++) {
+        if (i < x/COLUMN_WIDTH) continue;
+        if (i > (x+w)/COLUMN_WIDTH) continue;
+
+        struct WaterColumn *column = &waterArea->waterColumns[i];
+
+        if (abs(f) > abs((int)column->velocity))
+            column->velocity = -f;
+    }
+}
+
+bool isCollide(struct WaterArea waterArea, Rectangle rect) {
+    if (rect.x+rect.width < waterArea.x)  return false;
+    if (rect.x > waterArea.w+waterArea.w) return false;
+    if (rect.y+rect.height < waterArea.y) return false;
+    if (rect.y > waterArea.y+waterArea.w) return false;
+    
+    return true;
+}
+
+Rectangle collideFromArea(struct WaterArea waterArea) {
+    Rectangle rect;
+    rect.x = waterArea.x;
+    rect.y = waterArea.y+100;
+    rect.width = waterArea.w;
+    rect.height = waterArea.h-100;
+
+    return rect;
 }

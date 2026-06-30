@@ -1,4 +1,6 @@
 #include<raylib.h>
+#define GRAVITY 2
+#define DRAG 0.05
 
 Vector2 relativeToPixel(float x, float y) {
     int screenWidth = GetRenderWidth();
@@ -17,8 +19,9 @@ bool collideRect(Rectangle rect1, Rectangle rect2) {
 }
 
 double currentTime = 0;
-char *version = "v0.0.2 (ALPHA)";
+char *version = "v0.1.2 (ALPHA)";
 bool devMode = true;
+bool noClip = false;
 
 void updateHelper(void) {
     currentTime = GetTime();

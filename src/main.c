@@ -1,19 +1,22 @@
-#include<raylib.h>
-#include<stdbool.h>
-#include<stdio.h>
-#include<stdlib.h>
+#include <raylib.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 
-#include"entities/player.h"
-#include"ui/button.h"
-#include"ui/label.h"
-#include"fonts.h"
-#include"helper.h"
-#include"world/water.h"
+#include "entities/bobber.h"
+#include "entities/player.h"
+#include "fonts.h"
+#include "helper.h"
+#include "ui/button.h"
+#include "ui/label.h"
+#include "world/water.h"
 
-#define TIME_CHANGE_RATE 0.1
+#define TIME_CHANGE_RATE 1
 #define MAX_TIME 1440
 #define NOON 720
-#define PHYSICS_TIMER 0.05 // 20tps for physics updates!
+#define PHYSICS_TIMER 0.0166 // 20tps for physics updates!
+#define MAX_WATER_AREAS 10
+#define MAX_COLLISIONS 10
 
 int WINDOW_WIDTH = 1200;
 int WINDOW_HEIGHT = 800;
@@ -33,81 +36,232 @@ struct GameState {
 
 struct GameState gameState;
 struct Player player;
-Camera2D camera = { 0 };
+struct Bobber bobber;
+Camera2D camera = {0};
 
-struct WaterArea waterArea;
+Rectangle cameraLimits = {-4500, -1800, 9000, 3600};
 
-int time = NOON; // 0-1440, 0 is midnight, 720 is noon
+struct WaterArea waterAreas[MAX_WATER_AREAS];
+Rectangle collisions[MAX_COLLISIONS];
+
+int activeCollisionCount = 0;
+
+int dayTime = NOON; // 0-1440, 0 is midnight, 720 is noon
 double lastTimeUpdate = 0;
 
 double lastPhysicsUpdate = 0;
 
+int playerOffsetY;
+int bobberOffsetY;
+
 bool shouldQuit = false;
 
-void play() { gameState.STATE = GAME; }
+void play() {
+    gameState.STATE = GAME;
+    lastPhysicsUpdate = GetTime();
+    lastTimeUpdate = GetTime();
+}
 void options() { gameState.STATE = OPTIONS; }
 void quit() { shouldQuit = true; }
 void menu() { gameState.STATE = MAIN_MENU; }
+void devModeSwitch() {
+    devMode = !devMode;
+    if (!devMode) {
+        noClip = false;
+    }
+}
 
 Color timeToSkyColor(int time) {
     int timeToNoon = time < NOON ? NOON - time : time - NOON;
-    float darkPercent = 1-(float)timeToNoon/(float)NOON;
+    float darkPercent = 1 - (float)timeToNoon / (float)NOON;
 
-    int r = 135 * darkPercent;
-    int g = 206 * darkPercent;
-    int b = 234 * darkPercent;
+    int r = 51 * darkPercent;
+    int g = 203 * darkPercent;
+    int b = 248 * darkPercent;
 
     r = r > 255 ? 255 : r;
     g = g > 255 ? 255 : g;
     b = b > 255 ? 255 : b;
-    r = r < 0   ? 0   : r;
-    g = g < 0   ? 0   : g;
-    b = b < 0   ? 0   : b;
-    
+    r = r < 0 ? 0 : r;
+    g = g < 0 ? 0 : g;
+    b = b < 0 ? 0 : b;
+
     return (Color){r, g, b, 255};
 }
 
 void updatePhysics(void) {
-    updateWaterArea(&waterArea);
+    for (int i = 0; i < MAX_WATER_AREAS; i++) {
+        struct WaterArea *waterArea = &waterAreas[i];
+
+        if (waterArea->active)
+            updateWaterArea(waterArea);
+    }
+
+    player.y_vel += GRAVITY;
+    updateBobber(&bobber, collisions, activeCollisionCount);
+    updatePlayer(&player, collisions, activeCollisionCount);
 
     lastPhysicsUpdate = GetTime();
 }
 
 void updateFrame(void) {
     updateHelper();
+    playerOffsetY = 0;
+    bobberOffsetY = 0;
 
-    int physicsUpdateCount = (float)(currentTime-lastPhysicsUpdate)/(float)(PHYSICS_TIMER);
+    int physicsUpdateCount =
+        (float)(currentTime - lastPhysicsUpdate) / (float)(PHYSICS_TIMER);
     for (int i = 0; i < physicsUpdateCount; i++) {
         updatePhysics();
     }
 
-    updatePlayer(&player);
-    
-    if (currentTime - lastTimeUpdate >= TIME_CHANGE_RATE) {
-        lastTimeUpdate = GetTime();
-        time++;
-    }
-    if (time > MAX_TIME) {
-        time = 0;
+    bool outOfWater = true;
+    for (int i = 0; i < MAX_WATER_AREAS; i++) {
+        struct WaterArea *waterArea = &waterAreas[i];
+
+        if (!waterArea->active)
+            continue;
+
+        Rectangle playerHitbox = {player.x + player.hitBox.x,
+                                  player.y + player.hitBox.y,
+                                  player.hitBox.width, player.hitBox.height};
+        Rectangle bobberHitbox = {bobber.x, bobber.y, bobber.w, bobber.h};
+        Rectangle waterHitbox = {waterArea->x, waterArea->y, waterArea->w,
+                                 waterArea->h};
+
+        if (collideRect(playerHitbox, waterHitbox)) {
+            outOfWater = false;
+
+            int relativeX = (player.x + player.w / 2) - waterArea->x;
+            int columnIndex = relativeX / COLUMN_WIDTH;
+
+            int columnCount = waterArea->w / COLUMN_WIDTH;
+            if (columnIndex < 0)
+                columnIndex = 0;
+            if (columnIndex >= columnCount)
+                columnIndex = columnCount - 1;
+
+            playerOffsetY = waterArea->waterColumns[columnIndex].offset;
+
+            if (!player.inWater) {
+                splashWater(waterArea, ((playerHitbox.x) - waterArea->x),
+                            playerHitbox.width, player.y_vel);
+                player.inWater = true;
+            } else {
+                if (player.moving)
+                    splashWater(waterArea, ((playerHitbox.x) - waterArea->x),
+                                playerHitbox.width, 2);
+            }
+        }
+
+        if (collideRect(bobberHitbox, waterHitbox) && bobber.active) {
+            int relativeX = (bobber.x + bobber.w / 2) - waterArea->x;
+            int columnIndex = relativeX / COLUMN_WIDTH;
+
+            int columnCount = waterArea->w / COLUMN_WIDTH;
+            if (columnIndex < 0)
+                columnIndex = 0;
+            if (columnIndex >= columnCount)
+                columnIndex = columnCount - 1;
+
+            bobberOffsetY =
+                waterArea->waterColumns[columnIndex].offset +
+                (waterArea->y - (bobber.y - bobber.h) +
+                 waterArea->waterColumns[columnIndex].animOffset - 20);
+
+            if (bobber.justLanded) {
+                splashWater(waterArea, ((bobber.x) - waterArea->x), bobber.w,
+                            25);
+                bobber.justLanded = false;
+            }
+        }
     }
 
-    camera.target = (Vector2){ player.x + player.w/2, player.y + player.h/2};
-    camera.offset = (Vector2){ GetRenderWidth() / 2, GetRenderHeight() / 2 };
+    if (outOfWater)
+        player.inWater = false;
+
+    if (currentTime - lastTimeUpdate >= TIME_CHANGE_RATE) {
+        lastTimeUpdate = GetTime();
+        dayTime++;
+    }
+    if (dayTime > MAX_TIME) {
+        dayTime = 0;
+    }
+
+    int max_x = cameraLimits.x + cameraLimits.width;
+    int min_x = cameraLimits.x;
+    int max_y = cameraLimits.y + cameraLimits.height;
+    int min_y = cameraLimits.y;
+
+    int target_x = player.x + player.w / 2;
+    int target_y = player.y + player.h / 2;
+    int offset_x = GetRenderWidth() / 2;
+    int offset_y = GetRenderHeight() / 2;
+
+    if (target_x + 2 * offset_x > max_x)
+        target_x += max_x - (target_x + 2 * offset_x);
+    if (target_x < min_x)
+        target_x -= (target_x)-min_x;
+    if (target_y < min_y)
+        target_y -= (target_y)-min_y;
+
+    camera.target = (Vector2){target_x, target_y};
+    camera.offset = (Vector2){offset_x, offset_y};
+
+    if (IsKeyPressed(KEY_ESCAPE)) {
+        gameState.STATE = MAIN_MENU;
+    }
+    if (IsKeyPressed(KEY_G)) {
+        noClip = !noClip;
+    }
+    if (IsKeyPressed(KEY_C)) {
+        bobber.x = player.x + player.w / 2;
+        bobber.y = player.y + player.h / 2;
+        castBobber(&bobber, (player.left ? 45 : 315), -20,
+                   (20 * (player.left ? -1 : 1)), player.left);
+    }
 }
 
 void drawFrame(void) {
-    ClearBackground(timeToSkyColor(time));
+    ClearBackground(timeToSkyColor(dayTime));
 
     BeginMode2D(camera);
 
-        drawWater(waterArea);
-        drawPlayer(player);
+    for (int i = 0; i < MAX_WATER_AREAS; i++) {
+        struct WaterArea waterArea = waterAreas[i];
+        if (waterArea.active) {
+            drawWater(waterArea);
+        }
+    }
+
+    DrawRectangle(-500, 400, 1000, 1400, (Color){150, 150, 150, 255});
+
+    if (bobber.active)
+        DrawLineEx((Vector2){player.x + player.w / 2,
+                             player.y + player.h / 2 - playerOffsetY},
+                   (Vector2){bobber.x + bobber.w / 2,
+                             bobber.y - bobberOffsetY + bobber.h / 2},
+                   4.0f, BLACK);
+    drawPlayer(player, playerOffsetY);
+    drawBobber(bobber, bobberOffsetY);
+
+    if (devMode) {
+        for (int i = 0; i < MAX_COLLISIONS; i++) {
+            Rectangle collision = collisions[i];
+            DrawRectangle(collision.x, collision.y, collision.width,
+                          collision.height, (Color){255, 0, 0, 100});
+        }
+    }
 
     EndMode2D();
 
     if (devMode) {
-        char buffer[50];
-        sprintf(buffer, "DEV INFO\n----------\nFPS:%d\n(%d,%d)\nTime:%d\n%s", GetFPS(), player.x, player.y, time, version);
+        char buffer[256];
+        sprintf(buffer,
+                "DEV INFO\n----------\nFPS:%d\n(%d,%d)\nTime:%d\n%s\ninWater: "
+                "%d\nNoClip: %d\nOnGround: %d\nYVel: %d",
+                GetFPS(), player.x, player.y, dayTime, version, player.inWater,
+                noClip, player.onGround, player.y_vel);
         DrawText(buffer, 10, 10, 20, WHITE);
     }
 }
@@ -116,87 +270,128 @@ int main(void) {
     // gameState initialization
     gameState.WINDOW_WIDTH = 1200;
     gameState.WINDOW_HEIGHT = 800;
-    gameState.NAME = "Fishmania";
+    gameState.NAME = "PISCATIO";
     gameState.STATE = MAIN_MENU;
 
-    InitWindow(gameState.WINDOW_WIDTH, gameState.WINDOW_HEIGHT, gameState.NAME); 
+    InitWindow(gameState.WINDOW_WIDTH, gameState.WINDOW_HEIGHT, gameState.NAME);
+
+    // wake up the window for windows
+    BeginDrawing();
+    ClearBackground(BLACK);
+    EndDrawing();
+
     initFonts();
 
     // Camera
-    camera.target = (Vector2){ 0, 0 };
-    camera.offset = (Vector2){ 0, 0 };
+    camera.target = (Vector2){0, 0};
+    camera.offset = (Vector2){0, 0};
     camera.rotation = 0.0f;
     camera.zoom = 0.5f;
 
     // Player init
-    player = initPlayer(0, 0);
+    player = initPlayer(0, -100);
+
+    bobber = initBobber();
 
     // Test water area
-    waterArea = initWaterArea(-1000, 500, 2000, 800);
+    waterAreas[0] = initWaterArea(500, 500, 4000, 1300);
+    collisions[0] = collideFromArea(waterAreas[0]);
+    collisions[1] = (Rectangle){-500, 400, 1000, 1400};
+    collisions[2] = (Rectangle){4000, -1800, 500, 2400};
+    activeCollisionCount = 3;
 
     lastPhysicsUpdate = GetTime();
 
+    SetExitKey(-1);
+
     // Main menu ui
-    struct Label titleLabel = initLabel(0.5f, 0.25f, "PISCATIO", WHITE, 100.0f, sekuya);
-    struct Label versionLabel = initLabel(0.07f, 0.95f, version, WHITE, 20.0f, chicoree);
-    struct Button playButton = initButton(0.25f, 0.5f, 0.5f, 0.1f, "Play", 0.7f, WHITE, (Color){50, 50, 50, 255}, 
-            (Color){150, 150, 150, 255}, play, chicoree);
-    struct Button optionsButton = initButton(0.25f, 0.65f, 0.5f, 0.1f, "Options", 0.7f, WHITE, (Color){50, 50, 50, 255}, 
-            (Color){150, 150, 150, 255}, options, chicoree);
-    struct Button quitButton = initButton(0.25f, 0.80f, 0.5f, 0.1f, "Quit", 0.7f, WHITE, (Color){50, 50, 50, 255}, 
-            (Color){150, 150, 150, 255}, quit, chicoree);
+    struct Label titleLabel =
+        initLabel(0.5f, 0.25f, "PISCATIO", WHITE, 100.0f, sekuya);
+    struct Label devModeLabel =
+        initLabel(0.5f, 0.35f, "dev mode", WHITE, 50.0f, chicoree);
+    struct Label versionLabel =
+        initLabel(0.07f, 0.95f, version, WHITE, 20.0f, chicoree);
+    struct Button playButton = initButton(
+        0.25f, 0.5f, 0.5f, 0.1f, "Play", 0.7f, WHITE, (Color){50, 50, 50, 255},
+        (Color){150, 150, 150, 255}, play, chicoree);
+    struct Button optionsButton =
+        initButton(0.25f, 0.65f, 0.5f, 0.1f, "Options", 0.7f, WHITE,
+                   (Color){50, 50, 50, 255}, (Color){150, 150, 150, 255},
+                   options, chicoree);
+    struct Button quitButton = initButton(
+        0.25f, 0.80f, 0.5f, 0.1f, "Quit", 0.7f, WHITE, (Color){50, 50, 50, 255},
+        (Color){150, 150, 150, 255}, quit, chicoree);
 
     // Options ui
-    struct Button menuButton = initButton(0.10f, 0.10f, 0.35f, 0.1f, "Menu", 0.7f, WHITE, (Color){50, 50, 50, 255}, 
-            (Color){150, 150, 150, 255}, menu, chicoree);
-    struct Button fullscreenButton = initButton(0.55f, 0.10f, 0.35f, 0.1f, "Fullscreen", 0.7f, WHITE, (Color){50, 50, 50, 255}, 
-            (Color){150, 150, 150, 255}, ToggleFullscreen, chicoree);
+    struct Button menuButton = initButton(
+        0.10f, 0.10f, 0.80f, 0.1f, "Back", 0.7f, WHITE,
+        (Color){50, 50, 50, 255}, (Color){150, 150, 150, 255}, menu, chicoree);
+    struct Button devModeButton =
+        initButton(0.10f, 0.25f, 0.35f, 0.1f, "Dev Mode", 0.7f, WHITE,
+                   (Color){50, 50, 50, 255}, (Color){150, 150, 150, 255},
+                   devModeSwitch, chicoree);
+    struct Button fullscreenButton =
+        initButton(0.55f, 0.25f, 0.35f, 0.1f, "Fullscreen", 0.7f, WHITE,
+                   (Color){50, 50, 50, 255}, (Color){150, 150, 150, 255},
+                   ToggleFullscreen, chicoree);
+
+    MouseCursor currentCursor = MOUSE_CURSOR_ARROW;
+    MouseCursor requestedCursor = MOUSE_CURSOR_ARROW;
 
     while (!WindowShouldClose() && !shouldQuit) {
-        MouseCursor cursor = MOUSE_CURSOR_ARROW;
+        requestedCursor = MOUSE_CURSOR_ARROW;
+
         int mouseX = GetMouseX();
         int mouseY = GetMouseY();
 
         int DisplayWidth = GetRenderWidth();
         int DisplayHeight = GetRenderHeight();
-        if (gameState.WINDOW_WIDTH != DisplayWidth || gameState.WINDOW_HEIGHT != DisplayHeight) {
+        if (gameState.WINDOW_WIDTH != DisplayWidth ||
+            gameState.WINDOW_HEIGHT != DisplayHeight) {
             gameState.WINDOW_WIDTH = DisplayWidth;
             gameState.WINDOW_HEIGHT = DisplayHeight;
         }
 
         if (gameState.STATE == MAIN_MENU) {
-            updateButton(&playButton, mouseX, mouseY, &cursor);
-            updateButton(&optionsButton, mouseX, mouseY, &cursor);
-            updateButton(&quitButton, mouseX, mouseY, &cursor);
-        }
-        else if (gameState.STATE == OPTIONS) {
-            updateButton(&menuButton, mouseX, mouseY, &cursor);
-            updateButton(&fullscreenButton, mouseX, mouseY, &cursor);
-        }
-        else if (gameState.STATE == GAME) {
+            updateButton(&playButton, mouseX, mouseY, &requestedCursor);
+            updateButton(&optionsButton, mouseX, mouseY, &requestedCursor);
+            updateButton(&quitButton, mouseX, mouseY, &requestedCursor);
+        } else if (gameState.STATE == OPTIONS) {
+            fullscreenButton.text =
+                IsWindowFullscreen() ? "Fullscreen: On" : "Fullscreen: Off";
+            devModeButton.text = devMode ? "Dev Mode: On" : "Dev Mode: Off";
+
+            updateButton(&menuButton, mouseX, mouseY, &requestedCursor);
+            updateButton(&devModeButton, mouseX, mouseY, &requestedCursor);
+            updateButton(&fullscreenButton, mouseX, mouseY, &requestedCursor);
+        } else if (gameState.STATE == GAME) {
             updateFrame();
         }
 
-        SetMouseCursor(cursor);
+        if (currentCursor != requestedCursor) {
+            SetMouseCursor(requestedCursor);
+            currentCursor = requestedCursor;
+        }
 
         BeginDrawing();
 
-            ClearBackground(BLACK);
+        ClearBackground(BLACK);
 
-            if (gameState.STATE == MAIN_MENU) {
-                drawLabel(titleLabel);
-                drawLabel(versionLabel);
-                drawButton(playButton, mouseX, mouseY);
-                drawButton(optionsButton, mouseX, mouseY);
-                drawButton(quitButton, mouseX, mouseY);
-            }
-            else if (gameState.STATE == OPTIONS) {
-                drawButton(menuButton, mouseX, mouseY);
-                drawButton(fullscreenButton, mouseX, mouseY);
-            }
-            else if (gameState.STATE == GAME) {
-                drawFrame();
-            }
+        if (gameState.STATE == MAIN_MENU) {
+            drawLabel(titleLabel);
+            drawLabel(versionLabel);
+            drawButton(playButton, mouseX, mouseY);
+            drawButton(optionsButton, mouseX, mouseY);
+            drawButton(quitButton, mouseX, mouseY);
+            if (devMode)
+                drawLabel(devModeLabel);
+        } else if (gameState.STATE == OPTIONS) {
+            drawButton(menuButton, mouseX, mouseY);
+            drawButton(devModeButton, mouseX, mouseY);
+            drawButton(fullscreenButton, mouseX, mouseY);
+        } else if (gameState.STATE == GAME) {
+            drawFrame();
+        }
 
         EndDrawing();
     }
