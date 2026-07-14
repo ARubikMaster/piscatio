@@ -10,6 +10,7 @@
 #include "ui/button.h"
 #include "ui/label.h"
 #include "world/water.h"
+#include "world/mapelement.h"
 
 #define TIME_CHANGE_RATE 1
 #define MAX_TIME 1440
@@ -17,6 +18,7 @@
 #define PHYSICS_TIMER 0.0166 // 20tps for physics updates!
 #define MAX_WATER_AREAS 10
 #define MAX_COLLISIONS 10
+#define MAX_MAP_ELEMENTS 100
 
 int WINDOW_WIDTH = 1200;
 int WINDOW_HEIGHT = 800;
@@ -39,10 +41,11 @@ struct Player player;
 struct Bobber bobber;
 Camera2D camera = {0};
 
-Rectangle cameraLimits = {-4500, -1800, 9000, 3600};
+Rectangle cameraLimits = {-4500, -1800, 9000, 2970};
 
 struct WaterArea waterAreas[MAX_WATER_AREAS];
 Rectangle collisions[MAX_COLLISIONS];
+struct MapElement mapelements[MAX_MAP_ELEMENTS];
 
 int activeCollisionCount = 0;
 
@@ -68,6 +71,7 @@ void devModeSwitch() {
     devMode = !devMode;
     if (!devMode) {
         noClip = false;
+        pause = false;
     }
 }
 
@@ -98,7 +102,8 @@ void updatePhysics(void) {
     }
 
     player.y_vel += GRAVITY;
-    updateBobber(&bobber, collisions, activeCollisionCount);
+    updateBobber(&bobber, collisions, activeCollisionCount,
+                 player.x + player.w / 2, player.y + player.h / 2);
     updatePlayer(&player, collisions, activeCollisionCount);
 
     lastPhysicsUpdate = GetTime();
@@ -111,8 +116,14 @@ void updateFrame(void) {
 
     int physicsUpdateCount =
         (float)(currentTime - lastPhysicsUpdate) / (float)(PHYSICS_TIMER);
-    for (int i = 0; i < physicsUpdateCount; i++) {
-        updatePhysics();
+    if (!pause) {
+        for (int i = 0; i < physicsUpdateCount; i++) {
+            updatePhysics();
+        }
+    } else {
+        if (IsKeyPressed(KEY_SPACE)) {
+            updatePhysics();
+        }
     }
 
     bool outOfWater = true;
@@ -153,6 +164,10 @@ void updateFrame(void) {
                                 playerHitbox.width, 2);
             }
         }
+
+        // fix bobber being sent up too early
+        waterHitbox.y = waterArea->y + 99;
+        waterHitbox.height = waterArea->h + 99;
 
         if (collideRect(bobberHitbox, waterHitbox) && bobber.active) {
             int relativeX = (bobber.x + bobber.w / 2) - waterArea->x;
@@ -202,6 +217,8 @@ void updateFrame(void) {
         target_x += max_x - (target_x + 2 * offset_x);
     if (target_x < min_x)
         target_x -= (target_x)-min_x;
+    if (target_y + 2 * offset_y > max_y)
+        target_y += max_y - (target_y + 2 * offset_y);
     if (target_y < min_y)
         target_y -= (target_y)-min_y;
 
@@ -214,11 +231,13 @@ void updateFrame(void) {
     if (IsKeyPressed(KEY_G)) {
         noClip = !noClip;
     }
-    if (IsKeyPressed(KEY_C)) {
+    if (IsKeyPressed(KEY_P)) {
+        pause = !pause;
+    }
+    if (IsKeyPressed(KEY_X)) {
         bobber.x = player.x + player.w / 2;
         bobber.y = player.y + player.h / 2;
-        castBobber(&bobber, (player.left ? 45 : 315), -20,
-                   (20 * (player.left ? -1 : 1)), player.left);
+        castBobber(&bobber, 315, -20, 20, player.left);
     }
 }
 
@@ -227,6 +246,14 @@ void drawFrame(void) {
 
     BeginMode2D(camera);
 
+    int i;
+    for (i = 0; i < MAX_MAP_ELEMENTS; i++) {
+        struct MapElement element = mapelements[i];
+        if (!element.active) break;
+        if (element.z_order > 0) break;
+        drawMapElement(element);
+    }
+
     for (int i = 0; i < MAX_WATER_AREAS; i++) {
         struct WaterArea waterArea = waterAreas[i];
         if (waterArea.active) {
@@ -234,16 +261,24 @@ void drawFrame(void) {
         }
     }
 
-    DrawRectangle(-500, 400, 1000, 1400, (Color){150, 150, 150, 255});
 
-    if (bobber.active)
-        DrawLineEx((Vector2){player.x + player.w / 2,
-                             player.y + player.h / 2 - playerOffsetY},
-                   (Vector2){bobber.x + bobber.w / 2,
-                             bobber.y - bobberOffsetY + bobber.h / 2},
-                   4.0f, BLACK);
+    if (bobber.active) {
+        Vector2 start = { player.x + player.w / 2, player.y + player.h / 2 - playerOffsetY };
+        Vector2 end = { bobber.x + bobber.w / 2, bobber.y - bobberOffsetY + bobber.h / 10};
+        Vector2 mid = { (start.x + end.x) / 2, (start.y+end.y) / 2 + 150 };
+
+        Vector2 points[] = { start, mid, end };
+
+        DrawSplineBezierQuadratic(points, 3, 4.0f, BLACK);
+    }
     drawPlayer(player, playerOffsetY);
     drawBobber(bobber, bobberOffsetY);
+
+
+    for (; i < MAX_MAP_ELEMENTS; i++) {
+        struct MapElement element = mapelements[i];
+        drawMapElement(element);
+    }
 
     if (devMode) {
         for (int i = 0; i < MAX_COLLISIONS; i++) {
@@ -259,9 +294,9 @@ void drawFrame(void) {
         char buffer[256];
         sprintf(buffer,
                 "DEV INFO\n----------\nFPS:%d\n(%d,%d)\nTime:%d\n%s\ninWater: "
-                "%d\nNoClip: %d\nOnGround: %d\nYVel: %d",
+                "%d\nNoClip: %d\nOnGround: %d\nYVel: %d\nPaused: %d",
                 GetFPS(), player.x, player.y, dayTime, version, player.inWater,
-                noClip, player.onGround, player.y_vel);
+                noClip, player.onGround, player.y_vel, pause);
         DrawText(buffer, 10, 10, 20, WHITE);
     }
 }
@@ -294,11 +329,22 @@ int main(void) {
     bobber = initBobber();
 
     // Test water area
-    waterAreas[0] = initWaterArea(500, 500, 4000, 1300);
+    waterAreas[0] = initWaterArea(200, 700, 4500, 470);
     collisions[0] = collideFromArea(waterAreas[0]);
-    collisions[1] = (Rectangle){-500, 400, 1000, 1400};
-    collisions[2] = (Rectangle){4000, -1800, 500, 2400};
+    collisions[1] = (Rectangle){-200, 500, 1000, 670};
+    collisions[2] = (Rectangle){4000, -1800, 500, 2600};
     activeCollisionCount = 3;
+
+    mapelements[0] = initMapElement(LoadTexture("assets/art/world/dock.png"), -200, 170, 20); 
+    mapelements[1] = initMapElement(LoadTexture("assets/art/world/grass1.png"), -200, 230, 15); 
+
+    // sort mapelements according to z_index
+    int n = sizeof(mapelements) / sizeof(mapelements[0]);
+    qsort(mapelements, n, sizeof(struct MapElement), compareByZ);
+
+    for (int i = 0; i < n; i++) {
+        printf("Z_ORDER:%d, ACTIVE:%b\n", mapelements[i].z_order, mapelements[i].active);
+    }
 
     lastPhysicsUpdate = GetTime();
 

@@ -1,5 +1,5 @@
-#include<raylib.h>
-#include<stdlib.h>
+#include <raylib.h>
+#include <stdlib.h>
 
 Font sekuya;
 Font chicoree;

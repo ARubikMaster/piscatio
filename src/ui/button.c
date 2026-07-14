@@ -1,6 +1,6 @@
-#include<raylib.h>
+#include <raylib.h>
 
-#include"../helper.h"
+#include "../helper.h"
 
 typedef void (*ButtonCallback)(void);
 
@@ -18,8 +18,10 @@ struct Button {
     Font font;
 };
 
-struct Button initButton(float x, float y, float w, float h, char *text, float fontSize, Color textColor, 
-        Color buttonColor, Color selectColor, ButtonCallback function, Font font) {
+struct Button initButton(float x, float y, float w, float h, char *text,
+                         float fontSize, Color textColor, Color buttonColor,
+                         Color selectColor, ButtonCallback function,
+                         Font font) {
     struct Button button;
     button.x = x;
     button.y = y;
@@ -51,22 +53,27 @@ void drawButton(struct Button button, int mouseX, int mouseY) {
     Vector2 buttonDim = relativeToPixel(button.w, button.h);
 
     bool isHover = pointCollideButton(button, mouseX, mouseY);
-    DrawRectangle(buttonPos.x, buttonPos.y, buttonDim.x, buttonDim.y, isHover ? button.selectColor : button.buttonColor);
+    DrawRectangle(buttonPos.x, buttonPos.y, buttonDim.x, buttonDim.y,
+                  isHover ? button.selectColor : button.buttonColor);
 
-    Vector2 dimensions = MeasureTextEx(button.font, button.text, button.fontSize * buttonDim.y, 0);
+    Vector2 dimensions = MeasureTextEx(button.font, button.text,
+                                       button.fontSize * buttonDim.y, 0);
 
     int textPosX = (buttonDim.x / 2) - (dimensions.x / 2) + buttonPos.x;
     int textPosY = (buttonDim.y / 2) - (dimensions.y / 2) + buttonPos.y;
 
-    Vector2 textPos = { textPosX, textPosY };
+    Vector2 textPos = {textPosX, textPosY};
 
-    DrawTextEx(button.font, button.text, textPos, button.fontSize * buttonDim.y, 0, button.textColor);
+    DrawTextEx(button.font, button.text, textPos, button.fontSize * buttonDim.y,
+               0, button.textColor);
 }
 
-void updateButton(struct Button *button, int mouseX, int mouseY, MouseCursor *cursor) {
+void updateButton(struct Button *button, int mouseX, int mouseY,
+                  MouseCursor *cursor) {
     bool isHover = pointCollideButton(*button, mouseX, mouseY);
 
-    if (isHover) *cursor = MOUSE_CURSOR_POINTING_HAND;
+    if (isHover)
+        *cursor = MOUSE_CURSOR_POINTING_HAND;
 
     if (isHover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         button->function();

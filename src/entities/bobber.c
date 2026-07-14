@@ -1,8 +1,8 @@
-#include"raylib.h"
-#include"raymath.h"
-#include"../helper.h"
-
-#include<stdio.h>
+#include "../helper.h"
+#include <raylib.h>
+#include <raymath.h>
+#include <math.h>
+#include <stdio.h>
 
 Texture bobberTexture;
 
@@ -15,9 +15,12 @@ struct Bobber {
     int y_vel;
     double a;
     bool active;
-    bool moving;
     bool left;
     bool justLanded;
+    bool casting;
+
+    int offset_x;
+    int offset_y;
 };
 
 struct Bobber initBobber() {
@@ -29,8 +32,8 @@ struct Bobber initBobber() {
     bobber.a = 0;
     bobber.speed = 0.0;
     bobber.y_vel = 0;
-
-    bobber.moving = false;
+    bobber.offset_x = 0;
+    bobber.offset_y = 0;
 
     bobber.active = false;
 
@@ -39,53 +42,61 @@ struct Bobber initBobber() {
     return bobber;
 }
 
-void castBobber(struct Bobber *bobber, int angle, int y_vel, int x_vel, bool left) {
-    bobber->a = angle*DEG2RAD;
+void castBobber(struct Bobber *bobber, int angle, int y_vel, int x_vel,
+                bool left) {
+    bobber->a = angle * DEG2RAD;
     bobber->active = true;
-    bobber->moving = true;
     bobber->speed = x_vel;
     bobber->y_vel = y_vel;
     bobber->left = left;
+    bobber->casting = true;
+
+    bobber->offset_x = (cos(bobber->a) * bobber->speed * (bobber->left ? -1 : 1));
+    bobber->offset_y = (sin(bobber->a) * bobber->speed);
 }
 
-void updateBobber(struct Bobber *bobber, Rectangle *collisions, int collisionCount) {
-    int offset_x = (cos(bobber->a)*bobber->speed);
-    int offset_y = (sin(bobber->a)*bobber->speed)+bobber->y_vel;
+void updateBobber(struct Bobber *bobber, Rectangle *collisions,
+                  int collisionCount, int playerX, int playerY) {
+    if (!bobber->active) return;
 
-    Rectangle newColliderX = { bobber->x + offset_x, bobber->y, bobber->w, bobber->h };
-    Rectangle newColliderY = { bobber->x, bobber->y + offset_y, bobber->w, bobber->h };
+    int offset_y = bobber->offset_y + bobber->y_vel;
+
+    Rectangle newColliderX = {bobber->x + bobber->offset_x, bobber->y, bobber->w,
+                              bobber->h};
+    Rectangle newColliderY = {bobber->x, bobber->y + offset_y, bobber->w,
+                              bobber->h};
 
     for (int i = 0; i < collisionCount; i++) {
         Rectangle collider = collisions[i];
 
         if (collideRect(collider, newColliderX)) {
             bobber->speed = 0;
-            offset_x = 0;
+            bobber->offset_x = 0;
         }
         if (collideRect(collider, newColliderY)) {
             bobber->y_vel = 0;
-            offset_x = 0;
-            offset_y = collider.y - bobber->y - bobber->h;
-            bobber->y += offset_y;
-            bobber->moving = false;
-            bobber->justLanded = true;
-        };
-    } 
-
-    if (bobber->moving) {
-        bobber->x += offset_x;
-        bobber->y += offset_y;
-        bobber->speed -= DRAG;
-        bobber->y_vel += GRAVITY;
+            bobber->offset_x = 0;
+            bobber->offset_y = 0;
+            offset_y = collider.y - (bobber->y + bobber->h);
+            bobber->justLanded = bobber->casting ? true : false;
+            bobber->casting = false;
+        }
     }
+
+    bobber->x += bobber->offset_x;
+    bobber->y += offset_y;
+    bobber->speed -= DRAG;
+    bobber->y_vel += GRAVITY;
 }
 
 void drawBobber(struct Bobber bobber, int offset_y) {
-    if (!bobber.active) return;
+    if (!bobber.active)
+        return;
 
     DrawTexture(bobberTexture, bobber.x, bobber.y - offset_y, WHITE);
 
     if (devMode) {
-        DrawRectangle(bobber.x, bobber.y, bobber.w, bobber.h, (Color){ 255, 255, 0, 100 });
+        DrawRectangle(bobber.x, bobber.y, bobber.w, bobber.h,
+                      (Color){255, 255, 0, 100});
     }
 }

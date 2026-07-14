@@ -4,7 +4,7 @@
 #define GRAVITY 2
 #define DRAG 0.05
 
-#include<raylib.h>
+#include <raylib.h>
 
 Vector2 relativeToPixel(float x, float y);
 bool collideRect(Rectangle rect1, Rectangle rect2);
@@ -13,6 +13,7 @@ extern double currentTime;
 extern char *version;
 extern bool devMode;
 extern bool noClip;
+extern bool pause;
 
 void updateHelper(void);
 

@@ -1,7 +1,7 @@
 #ifndef PLAYER_H
 #define PLAYER_H
 
-#include<raylib.h>
+#include <raylib.h>
 
 struct Player {
     int x;
@@ -19,7 +19,8 @@ struct Player {
 
 struct Player initPlayer(int x, int y);
 
-void updatePlayer(struct Player *player, Rectangle *collisions, int collisionCount);
+void updatePlayer(struct Player *player, Rectangle *collisions,
+                  int collisionCount);
 
 void drawPlayer(struct Player player, int offset_y);
 

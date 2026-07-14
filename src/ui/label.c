@@ -1,7 +1,7 @@
-#include<math.h>
-#include<raylib.h>
+#include <math.h>
+#include <raylib.h>
 
-#include"../helper.h"
+#include "../helper.h"
 
 typedef void (*ButtonCallback)(void);
 
@@ -14,7 +14,8 @@ struct Label {
     Font font;
 };
 
-struct Label initLabel(float x, float y, char *text, Color textColor, float fontSize, Font font) {
+struct Label initLabel(float x, float y, char *text, Color textColor,
+                       float fontSize, Font font) {
     struct Label label;
 
     label.x = x;
@@ -38,7 +39,8 @@ void drawLabel(struct Label label) {
 
     Vector2 pixelPosition = relativeToPixel(label.x, label.y);
 
-    Vector2 textPos = { pixelPosition.x - dimensions.x/2, pixelPosition.y - dimensions.y/2 };
+    Vector2 textPos = {pixelPosition.x - dimensions.x / 2,
+                       pixelPosition.y - dimensions.y / 2};
 
     DrawTextEx(label.font, label.text, textPos, fontSize, 0, label.textColor);
 }

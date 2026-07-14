@@ -2,10 +2,10 @@
 
 #define WATER_H
 
-#include<raylib.h>
-#include<raymath.h>
-#include<stdlib.h>
-#include<stdio.h>
+#include <raylib.h>
+#include <raymath.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #define COLUMN_WIDTH 4 // we are zooming out by 2 anyways
 

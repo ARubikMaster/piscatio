@@ -1,7 +1,7 @@
-#include<raylib.h>
-#include<stdio.h>
+#include <raylib.h>
+#include <stdio.h>
 
-#include"../helper.h"
+#include "../helper.h"
 
 #define MAX_FRAMES_RUN 47 // starting at 0!
 #define RUN_SPRITESHEET_COLUMNS 6
@@ -58,7 +58,7 @@ struct Player initPlayer(int x, int y) {
     player.h = 500;
     player.moving = false;
     player.speed = 8;
-    player.hitBox = (Rectangle){ 130, 100, 240, 360 };
+    player.hitBox = (Rectangle){130, 100, 240, 360};
     player.inWater = false;
     player.y_vel = 0;
     player.onGround = false;
@@ -74,7 +74,8 @@ struct Player initPlayer(int x, int y) {
     return player;
 }
 
-void updatePlayer(struct Player *player, Rectangle *colliders, int collisionCount) {
+void updatePlayer(struct Player *player, Rectangle *colliders,
+                  int collisionCount) {
     int x_offset = 0;
     int y_offset = 0;
     bool moving = false;
@@ -96,9 +97,8 @@ void updatePlayer(struct Player *player, Rectangle *colliders, int collisionCoun
         if (IsKeyDown(KEY_DOWN)) {
             y_offset += player->speed;
         }
-    }
-    else {
-        if (IsKeyDown(KEY_UP)) {
+    } else {
+        if (IsKeyDown(KEY_Z)) {
             if (player->onGround)
                 player->y_vel = -JUMP_FORCE;
         }
@@ -112,24 +112,25 @@ void updatePlayer(struct Player *player, Rectangle *colliders, int collisionCoun
         }
 
         y_offset = player->y_vel;
-    }
-    else {
+    } else {
         player->y_vel = 0;
         player->onGround = false;
     }
 
     if (!noClip) {
-        Rectangle playerHitboxX = { player->x + player->hitBox.x + x_offset, 
-            player->y + player->hitBox.y, player->hitBox.width, player->hitBox.height };
+        Rectangle playerHitboxX = {player->x + player->hitBox.x + x_offset,
+                                   player->y + player->hitBox.y,
+                                   player->hitBox.width, player->hitBox.height};
 
-        Rectangle playerHitboxY = { player->x + player->hitBox.x, player->y + player->hitBox.y + y_offset, 
-            player->hitBox.width, player->hitBox.height };
+        Rectangle playerHitboxY = {player->x + player->hitBox.x,
+                                   player->y + player->hitBox.y + y_offset,
+                                   player->hitBox.width, player->hitBox.height};
 
         player->onGround = false;
         for (int i = 0; i < collisionCount; i++) {
             if (collideRect(playerHitboxX, colliders[i])) {
                 x_offset = 0;
-            }  
+            }
             if (collideRect(playerHitboxY, colliders[i])) {
                 y_offset = 0;
                 player->onGround = true;
@@ -149,14 +150,12 @@ void updatePlayer(struct Player *player, Rectangle *colliders, int collisionCoun
         currentMax = MAX_FRAMES_SWIM;
         currentColumns = SWIM_SPRITESHEET_COLUMNS;
         currentTexture = swimSpritesheet;
-    }
-    else if (player->moving) {
+    } else if (player->moving) {
         playerAnim = RUN;
         currentMax = MAX_FRAMES_RUN;
         currentColumns = RUN_SPRITESHEET_COLUMNS;
         currentTexture = runSpritesheet;
-    }
-    else {
+    } else {
         playerAnim = IDLE;
         currentMax = MAX_FRAMES_IDLE;
         currentColumns = IDLE_SPRITESHEET_COLUMNS;
@@ -174,15 +173,17 @@ void updatePlayer(struct Player *player, Rectangle *colliders, int collisionCoun
     int x = frame % currentColumns * 500;
     int y = frame / currentColumns * 500;
 
-
-    frameRect = (Rectangle){ x, y, 500 * (flip_x ? -1 : 1), 500 };
+    frameRect = (Rectangle){x, y, 500 * (flip_x ? -1 : 1), 500};
 
     player->left = flip_x;
-}   
+}
 
 void drawPlayer(struct Player player, int offset_y) {
-    DrawTextureRec(currentTexture, frameRect, (Vector2){ player.x, player.y - offset_y }, WHITE);
+    DrawTextureRec(currentTexture, frameRect,
+                   (Vector2){player.x, player.y - offset_y}, WHITE);
     if (devMode) {
-        DrawRectangle(player.hitBox.x+player.x, player.hitBox.y+player.y, player.hitBox.width, player.hitBox.height, (Color){ 0, 255, 0, 100 });
+        DrawRectangle(player.hitBox.x + player.x, player.hitBox.y + player.y,
+                      player.hitBox.width, player.hitBox.height,
+                      (Color){0, 255, 0, 100});
     }
 }

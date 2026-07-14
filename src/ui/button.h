@@ -1,9 +1,9 @@
 #ifndef BUTTON_H
 #define BUTTON_H
 
-#include<raylib.h>
+#include <raylib.h>
 
-#include"../helper.h"
+#include "../helper.h"
 
 typedef void (*ButtonCallback)(void);
 
@@ -21,11 +21,13 @@ struct Button {
     Font font;
 };
 
-struct Button initButton(float x, float y, float w, float h, char *text, float fontSize, Color textColor, 
-        Color buttonColor, Color selectColor, ButtonCallback function, Font font);
+struct Button initButton(float x, float y, float w, float h, char *text,
+                         float fontSize, Color textColor, Color buttonColor,
+                         Color selectColor, ButtonCallback function, Font font);
 
 void drawButton(struct Button button, int mouseX, int mouseY);
 
-void updateButton(struct Button *button, int mouseX, int mouseY, MouseCursor *cursor);
+void updateButton(struct Button *button, int mouseX, int mouseY,
+                  MouseCursor *cursor);
 
 #endif
