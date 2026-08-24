@@ -24,10 +24,16 @@ bool collideRect(Rectangle rect1, Rectangle rect2) {
     return true;
 }
 
+enum ItemIDs {
+    emptyID,
+};
+
 double currentTime = 0;
 char *version = "v0.2.0 (ALPHA)";
 bool devMode = true;
 bool noClip = false;
 bool pause = false;
+
+int uiScale = 1;
 
 void updateHelper(void) { currentTime = GetTime(); }

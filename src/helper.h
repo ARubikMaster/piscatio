@@ -9,11 +9,17 @@
 Vector2 relativeToPixel(float x, float y);
 bool collideRect(Rectangle rect1, Rectangle rect2);
 
+enum ItemIDs {
+    emptyID,
+};
+
 extern double currentTime;
 extern char *version;
 extern bool devMode;
 extern bool noClip;
 extern bool pause;
+
+extern int uiScale;
 
 void updateHelper(void);
 

@@ -1,0 +1,29 @@
+{
+    "assetPath": "assets/art/world/",
+    "mapElements": [
+        {
+            "x": -200,
+            "y": 170,
+            "texture": "dock.png",
+            "z_order": 20,
+            "hitbox": {
+                "x": -200,
+                "y": 500,
+                "width": 1000,
+                "height": 670
+            }
+        },
+        {
+            "x": -200,
+            "y": 230,
+            "texture": "grass1.png",
+            "z_order": 15,
+            "hitbox": {
+                "x": 4000,
+                "y": -1800,
+                "width": 500,
+                "height": 2600
+            }
+        }
+    ]
+}

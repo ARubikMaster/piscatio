@@ -9,8 +9,11 @@
 #include "helper.h"
 #include "ui/button.h"
 #include "ui/label.h"
+#include "ui/inventory.h"
 #include "world/water.h"
 #include "world/mapelement.h"
+
+#include "libs/cJSON.h"
 
 #define TIME_CHANGE_RATE 1
 #define MAX_TIME 1440
@@ -39,6 +42,7 @@ struct GameState {
 struct GameState gameState;
 struct Player player;
 struct Bobber bobber;
+struct Inventory inventory;
 Camera2D camera = {0};
 
 Rectangle cameraLimits = {-4500, -1800, 9000, 2970};
@@ -226,7 +230,12 @@ void updateFrame(void) {
     camera.offset = (Vector2){offset_x, offset_y};
 
     if (IsKeyPressed(KEY_ESCAPE)) {
-        gameState.STATE = MAIN_MENU;
+        if (inventory.visible) inventory.visible = false;
+        else if (gameState.STATE == MAIN_MENU) quit();
+        else gameState.STATE = MAIN_MENU;
+    }
+    if (IsKeyPressed(KEY_I)) {
+        inventory.visible = !inventory.visible;
     }
     if (IsKeyPressed(KEY_G)) {
         noClip = !noClip;
@@ -299,6 +308,8 @@ void drawFrame(void) {
                 noClip, player.onGround, player.y_vel, pause);
         DrawText(buffer, 10, 10, 20, WHITE);
     }
+
+    drawInventory(inventory);
 }
 
 int main(void) {
@@ -326,9 +337,13 @@ int main(void) {
     // Player init
     player = initPlayer(0, -100);
 
+    // Bobber init
     bobber = initBobber();
 
-    // Test water area
+    // Inventory init
+    inventory = initInventory();
+
+    // Water area
     waterAreas[0] = initWaterArea(200, 700, 4500, 470);
     collisions[0] = collideFromArea(waterAreas[0]);
     collisions[1] = (Rectangle){-200, 500, 1000, 670};
