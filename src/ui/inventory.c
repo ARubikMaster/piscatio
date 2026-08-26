@@ -68,24 +68,37 @@ void drawInventory(struct Inventory inventory) {
 
     int screenWidth = GetRenderWidth();
     int screenHeight = GetRenderHeight();
+    int inventoryWidth =
+        uiScale * ((WIDTH * SLOT_SIZE + (WIDTH - 1) * SLOT_SPACING));
+    int inventoryHeight =
+        uiScale * ((HEIGHT * SLOT_SIZE + (HEIGHT - 1) * SLOT_SPACING));
 
-    int startX = screenWidth / 2 -
-                 uiScale * ((SLOT_SIZE * (float)WIDTH / 2.0f) -
-                            (SLOT_SPACING * ((float)WIDTH / 2.0f - 1)));
-    int startY = screenHeight / 2 -
-                 uiScale * ((SLOT_SIZE * (float)HEIGHT / 2.0f) -
-                            (SLOT_SPACING * ((float)HEIGHT / 2.0f - 1)));
+    int startX = screenWidth / 2 - inventoryWidth / 2;
+    int startY = screenHeight / 2 - inventoryHeight / 2;
 
+    DrawRectangleRounded((Rectangle){startX - 10 * uiScale,
+                                     startY - 10 * uiScale,
+                                     inventoryWidth + 20 * uiScale,
+                                     inventoryHeight + 20 * uiScale},
+                         0.2f, 10, (Color){158, 137, 103, 255});
+    DrawRectangleRoundedLinesEx(
+        (Rectangle){startX - 10 * uiScale, startY - 10 * uiScale,
+                    inventoryWidth + 20 * uiScale,
+                    inventoryHeight + 20 * uiScale},
+        0.2f, 10, 10 * uiScale, (Color){89, 68, 34, 255});
     for (int y = 0; y < HEIGHT; y++) {
         for (int x = 0; x < WIDTH; x++) {
-            // DrawRectangle(startX + x*(SLOT_SIZE+SLOT_SPACING), startY +
-            // y*(SLOT_SIZE+SLOT_SPACING),
-            //         SLOT_SIZE * uiScale, SLOT_SIZE * uiScale, (Color){100,
-            //         100, 100, 255});
-            DrawTextureEx(slotTexture,
-                          (Vector2){startX + x * (SLOT_SIZE + SLOT_SPACING) * uiScale,
-                                    startY + y * (SLOT_SIZE + SLOT_SPACING) * uiScale},
-                          0.0f, (float)uiScale, WHITE);
+            // DrawTextureEx(
+            //     slotTexture,
+            //     (Vector2){startX + x * (SLOT_SIZE + SLOT_SPACING) * uiScale,
+            //               startY + y * (SLOT_SIZE + SLOT_SPACING) * uiScale},
+            //     0.0f, (float)uiScale, WHITE);
+            DrawRectangleRoundedLinesEx(
+                (Rectangle){startX + x * (SLOT_SIZE + SLOT_SPACING * uiScale),
+                            startY + y * (SLOT_SIZE + SLOT_SPACING * uiScale),
+                                          SLOT_SIZE * uiScale,
+                                          SLOT_SIZE * uiScale},
+                0.4f, 5, 3*uiScale, (Color){89, 68, 34, 255});
         }
     }
 }
