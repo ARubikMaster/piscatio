@@ -8,8 +8,8 @@
 #define WIDTH 4
 #define HEIGHT 3
 
-#define SLOT_SIZE 40
-#define SLOT_SPACING 10
+#define SLOT_SIZE 80
+#define SLOT_SPACING 14
 
 struct Item {
     char *name;

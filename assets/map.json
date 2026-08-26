@@ -1,5 +1,11 @@
 {
     "assetPath": "assets/art/world/",
+    "cameraLimits": {
+        "x": -4500,
+        "y": -1800, 
+        "w": 9000, 
+        "h": 2970
+    },
     "mapElements": [
         {
             "x": -200,
@@ -9,21 +15,23 @@
             "hitbox": {
                 "x": -200,
                 "y": 500,
-                "width": 1000,
-                "height": 670
+                "w": 1000,
+                "h": 670
             }
         },
         {
             "x": -200,
             "y": 230,
             "texture": "grass1.png",
-            "z_order": 15,
-            "hitbox": {
-                "x": 4000,
-                "y": -1800,
-                "width": 500,
-                "height": 2600
-            }
+            "z_order": 15
+        }
+    ],
+    "waterAreas": [
+        {
+            "x": 200,
+            "y": 700,
+            "w": 4500,
+            "h": 470
         }
     ]
 }

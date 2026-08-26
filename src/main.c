@@ -2,16 +2,17 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "entities/bobber.h"
 #include "entities/player.h"
 #include "fonts.h"
 #include "helper.h"
 #include "ui/button.h"
-#include "ui/label.h"
 #include "ui/inventory.h"
-#include "world/water.h"
+#include "ui/label.h"
 #include "world/mapelement.h"
+#include "world/water.h"
 
 #include "libs/cJSON.h"
 
@@ -20,7 +21,7 @@
 #define NOON 720
 #define PHYSICS_TIMER 0.0166 // 20tps for physics updates!
 #define MAX_WATER_AREAS 10
-#define MAX_COLLISIONS 10
+#define MAX_COLLISIONS 100
 #define MAX_MAP_ELEMENTS 100
 
 int WINDOW_WIDTH = 1200;
@@ -45,13 +46,11 @@ struct Bobber bobber;
 struct Inventory inventory;
 Camera2D camera = {0};
 
-Rectangle cameraLimits = {-4500, -1800, 9000, 2970};
+Rectangle cameraLimits;
 
 struct WaterArea waterAreas[MAX_WATER_AREAS];
 Rectangle collisions[MAX_COLLISIONS];
 struct MapElement mapelements[MAX_MAP_ELEMENTS];
-
-int activeCollisionCount = 0;
 
 int dayTime = NOON; // 0-1440, 0 is midnight, 720 is noon
 double lastTimeUpdate = 0;
@@ -97,6 +96,144 @@ Color timeToSkyColor(int time) {
     return (Color){r, g, b, 255};
 }
 
+int readMapData(char *filename, struct MapElement mapelements[MAX_MAP_ELEMENTS],
+                Rectangle *cameralimits,
+                struct WaterArea waterareas[MAX_WATER_AREAS],
+                Rectangle collisions[MAX_COLLISIONS]) {
+    memset(mapelements, 0, sizeof(struct MapElement) * MAX_MAP_ELEMENTS);
+    memset(waterareas, 0, sizeof(struct WaterArea) * MAX_WATER_AREAS);
+    memset(collisions, 0, sizeof(struct Rectangle) * MAX_COLLISIONS);
+    
+    int collisionCount = 0;
+
+    FILE *fp = fopen(filename, "r");
+    if (fp == NULL) {
+        printf("ERROR: Failed to open file\n");
+        return 1;
+    }
+
+    char buffer[1024];
+    int len = fread(buffer, 1, sizeof(buffer), fp);
+    fclose(fp);
+
+    cJSON *json = cJSON_Parse(buffer);
+    if (json == NULL) {
+        const char *error_ptr = cJSON_GetErrorPtr();
+        if (error_ptr != NULL) {
+            printf("Error: %s\n", error_ptr);
+        }
+        cJSON_Delete(json);
+        return 1;
+    }
+
+    cJSON *assetPath = cJSON_GetObjectItemCaseSensitive(json, "assetPath");
+    if (cJSON_IsString(assetPath) && (assetPath->valuestring != NULL)) {
+        printf("assetPath: %s\n", assetPath->valuestring);
+    }
+
+    cJSON *cameraLimits =
+        cJSON_GetObjectItemCaseSensitive(json, "cameraLimits");
+    int x = cJSON_GetObjectItemCaseSensitive(cameraLimits, "x")->valueint;
+    int y = cJSON_GetObjectItemCaseSensitive(cameraLimits, "y")->valueint;
+    int w = cJSON_GetObjectItemCaseSensitive(cameraLimits, "w")->valueint;
+    int h = cJSON_GetObjectItemCaseSensitive(cameraLimits, "h")->valueint;
+    cameralimits->x = x;
+    cameralimits->y = y;
+    cameralimits->width = w;
+    cameralimits->height = h;
+
+    collisions[collisionCount] = (Rectangle){x-20, y, 20, h};
+    collisionCount++;
+    collisions[collisionCount] = (Rectangle){x+w, y, 20, h};
+    collisionCount++;
+    collisions[collisionCount] = (Rectangle){x, y-20, w, 20};
+    collisionCount++;
+    collisions[collisionCount] = (Rectangle){x, y+h, w, 20};
+    collisionCount++;
+
+    cJSON *jsonMapElements =
+        cJSON_GetObjectItemCaseSensitive(json, "mapElements");
+    if (jsonMapElements == NULL) {
+        printf("Error: No mapElements field in %s", filename);
+        cJSON_Delete(json);
+        return 1;
+    }
+    cJSON *mapElement = NULL;
+
+    int i = 0;
+    cJSON_ArrayForEach(mapElement, jsonMapElements) {
+        struct MapElement newMapElement;
+        cJSON *x = cJSON_GetObjectItemCaseSensitive(mapElement, "x");
+        cJSON *y = cJSON_GetObjectItemCaseSensitive(mapElement, "y");
+        cJSON *texture =
+            cJSON_GetObjectItemCaseSensitive(mapElement, "texture");
+        cJSON *z_order =
+            cJSON_GetObjectItemCaseSensitive(mapElement, "z_order");
+
+        if (!cJSON_IsNumber(x) || !cJSON_IsNumber(y) ||
+            !cJSON_IsNumber(z_order)) {
+            printf("Error: Invalid mapElement");
+            cJSON_Delete(json);
+            return 1;
+        }
+
+        char texturePath[1024];
+        strcpy(texturePath, assetPath->valuestring);
+        strcat(texturePath, texture->valuestring);
+
+        newMapElement = initMapElement(LoadTexture(texturePath), x->valueint,
+                                       y->valueint, z_order->valueint);
+        mapelements[i] = newMapElement;
+        i++;
+
+        cJSON *hitbox = cJSON_GetObjectItemCaseSensitive(mapElement, "hitbox");
+        if (hitbox != NULL) {
+            int x = cJSON_GetObjectItemCaseSensitive(hitbox, "x")->valueint;
+            int y = cJSON_GetObjectItemCaseSensitive(hitbox, "y")->valueint;
+            int w = cJSON_GetObjectItemCaseSensitive(hitbox, "w")->valueint;
+            int h = cJSON_GetObjectItemCaseSensitive(hitbox, "h")->valueint;
+            collisions[collisionCount] = (Rectangle){x, y, w, h};
+            collisionCount++;
+        }
+    }
+
+    cJSON *jsonWaterAreas =
+        cJSON_GetObjectItemCaseSensitive(json, "waterAreas");
+    if (jsonWaterAreas == NULL) {
+        printf("Error: No waterAreas field in %s", filename);
+        cJSON_Delete(json);
+        return 1;
+    }
+    cJSON *waterArea = NULL;
+
+    i = 0;
+    cJSON_ArrayForEach(waterArea, jsonWaterAreas) {
+        struct WaterArea newWaterArea;
+        cJSON *x = cJSON_GetObjectItemCaseSensitive(waterArea, "x");
+        cJSON *y = cJSON_GetObjectItemCaseSensitive(waterArea, "y");
+        cJSON *w = cJSON_GetObjectItemCaseSensitive(waterArea, "w");
+        cJSON *h = cJSON_GetObjectItemCaseSensitive(waterArea, "h");
+
+        if (!cJSON_IsNumber(x) || !cJSON_IsNumber(y) || !cJSON_IsNumber(w) ||
+            !cJSON_IsNumber(h)) {
+            printf("Error: Invalid waterArea");
+            cJSON_Delete(json);
+            return 1;
+        }
+
+        newWaterArea =
+            initWaterArea(x->valueint, y->valueint, w->valueint, h->valueint);
+        waterareas[i] = newWaterArea;
+        collisions[collisionCount] = collideFromArea(newWaterArea);
+        collisionCount++;
+        i++;
+    }
+
+    cJSON_Delete(json);
+
+    return 0;
+}
+
 void updatePhysics(void) {
     for (int i = 0; i < MAX_WATER_AREAS; i++) {
         struct WaterArea *waterArea = &waterAreas[i];
@@ -106,9 +243,9 @@ void updatePhysics(void) {
     }
 
     player.y_vel += GRAVITY;
-    updateBobber(&bobber, collisions, activeCollisionCount,
-                 player.x + player.w / 2, player.y + player.h / 2);
-    updatePlayer(&player, collisions, activeCollisionCount);
+    updateBobber(&bobber, collisions, MAX_COLLISIONS, player.x + player.w / 2,
+                 player.y + player.h / 2);
+    updatePlayer(&player, collisions, MAX_COLLISIONS);
 
     lastPhysicsUpdate = GetTime();
 }
@@ -219,20 +356,23 @@ void updateFrame(void) {
 
     if (target_x + 2 * offset_x > max_x)
         target_x += max_x - (target_x + 2 * offset_x);
-    if (target_x < min_x)
-        target_x -= (target_x)-min_x;
+    if (target_x - 2 * offset_x < min_x)
+        target_x -= (target_x)-min_x - 2 * offset_x;
     if (target_y + 2 * offset_y > max_y)
         target_y += max_y - (target_y + 2 * offset_y);
-    if (target_y < min_y)
-        target_y -= (target_y)-min_y;
+    if (target_y - 2 * offset_y < min_y)
+        target_y -= (target_y)-min_y - 2 * offset_y;
 
     camera.target = (Vector2){target_x, target_y};
     camera.offset = (Vector2){offset_x, offset_y};
 
     if (IsKeyPressed(KEY_ESCAPE)) {
-        if (inventory.visible) inventory.visible = false;
-        else if (gameState.STATE == MAIN_MENU) quit();
-        else gameState.STATE = MAIN_MENU;
+        if (inventory.visible)
+            inventory.visible = false;
+        else if (gameState.STATE == MAIN_MENU)
+            quit();
+        else
+            gameState.STATE = MAIN_MENU;
     }
     if (IsKeyPressed(KEY_I)) {
         inventory.visible = !inventory.visible;
@@ -258,8 +398,10 @@ void drawFrame(void) {
     int i;
     for (i = 0; i < MAX_MAP_ELEMENTS; i++) {
         struct MapElement element = mapelements[i];
-        if (!element.active) break;
-        if (element.z_order > 0) break;
+        if (!element.active)
+            break;
+        if (element.z_order > 0)
+            break;
         drawMapElement(element);
     }
 
@@ -270,19 +412,19 @@ void drawFrame(void) {
         }
     }
 
-
     if (bobber.active) {
-        Vector2 start = { player.x + player.w / 2, player.y + player.h / 2 - playerOffsetY };
-        Vector2 end = { bobber.x + bobber.w / 2, bobber.y - bobberOffsetY + bobber.h / 10};
-        Vector2 mid = { (start.x + end.x) / 2, (start.y+end.y) / 2 + 150 };
+        Vector2 start = {player.x + player.w / 2,
+                         player.y + player.h / 2 - playerOffsetY};
+        Vector2 end = {bobber.x + bobber.w / 2,
+                       bobber.y - bobberOffsetY + bobber.h / 10};
+        Vector2 mid = {(start.x + end.x) / 2, (start.y + end.y) / 2 + 150};
 
-        Vector2 points[] = { start, mid, end };
+        Vector2 points[] = {start, mid, end};
 
         DrawSplineBezierQuadratic(points, 3, 4.0f, BLACK);
     }
     drawPlayer(player, playerOffsetY);
     drawBobber(bobber, bobberOffsetY);
-
 
     for (; i < MAX_MAP_ELEMENTS; i++) {
         struct MapElement element = mapelements[i];
@@ -343,23 +485,12 @@ int main(void) {
     // Inventory init
     inventory = initInventory();
 
-    // Water area
-    waterAreas[0] = initWaterArea(200, 700, 4500, 470);
-    collisions[0] = collideFromArea(waterAreas[0]);
-    collisions[1] = (Rectangle){-200, 500, 1000, 670};
-    collisions[2] = (Rectangle){4000, -1800, 500, 2600};
-    activeCollisionCount = 3;
-
-    mapelements[0] = initMapElement(LoadTexture("assets/art/world/dock.png"), -200, 170, 20); 
-    mapelements[1] = initMapElement(LoadTexture("assets/art/world/grass1.png"), -200, 230, 15); 
+    readMapData("assets/map.json", mapelements, &cameraLimits, waterAreas,
+                collisions);
 
     // sort mapelements according to z_index
     int n = sizeof(mapelements) / sizeof(mapelements[0]);
     qsort(mapelements, n, sizeof(struct MapElement), compareByZ);
-
-    for (int i = 0; i < n; i++) {
-        printf("Z_ORDER:%d, ACTIVE:%b\n", mapelements[i].z_order, mapelements[i].active);
-    }
 
     lastPhysicsUpdate = GetTime();
 
@@ -456,4 +587,6 @@ int main(void) {
 
         EndDrawing();
     }
+
+    return 0;
 }
