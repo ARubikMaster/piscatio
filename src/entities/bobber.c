@@ -68,6 +68,7 @@ void updateBobber(struct Bobber *bobber, Rectangle *collisions,
 
     for (int i = 0; i < collisionCount; i++) {
         Rectangle collider = collisions[i];
+        if (collider.width == 0 && collider.height == 0) continue;
 
         if (collideRect(collider, newColliderX)) {
             bobber->speed = 0;

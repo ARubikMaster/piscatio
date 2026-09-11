@@ -3,11 +3,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "entities/bobber.h"
 #include "entities/player.h"
 #include "fonts.h"
 #include "helper.h"
+#include "timer.h"
 #include "ui/button.h"
 #include "ui/inventory.h"
 #include "ui/label.h"
@@ -112,8 +114,9 @@ int readMapData(char *filename, struct MapElement mapelements[MAX_MAP_ELEMENTS],
         return 1;
     }
 
-    char buffer[1024];
+    char buffer[65563]; // big power of 2 :O
     int len = fread(buffer, 1, sizeof(buffer), fp);
+    (void)len; // fuck off unused variable warning
     fclose(fp);
 
     cJSON *json = cJSON_Parse(buffer);
@@ -387,7 +390,19 @@ void updateFrame(void) {
         bobber.x = player.x + player.w / 2;
         bobber.y = player.y + player.h / 2;
         castBobber(&bobber, 315, -20, 20, player.left);
+        float time = rand() % (31) + 20; // random number from 20 to 50
+        printf("time: %f\n", time);
+        initTimer(time, "fish");
     }
+
+    char** timers = updateTimers();
+    for (int i = 0; i < MAX_TIMERS; i++) {
+        if (timers[i] != NULL) {
+            printf("%s\n", timers[i]);
+        }
+    }
+
+    free(timers);
 }
 
 void drawFrame(void) {
@@ -455,6 +470,8 @@ void drawFrame(void) {
 }
 
 int main(void) {
+    srand(time(NULL));
+
     // gameState initialization
     gameState.WINDOW_WIDTH = 1200;
     gameState.WINDOW_HEIGHT = 800;

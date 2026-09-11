@@ -88,11 +88,6 @@ void drawInventory(struct Inventory inventory) {
         0.2f, 10, 10 * uiScale, (Color){89, 68, 34, 255});
     for (int y = 0; y < HEIGHT; y++) {
         for (int x = 0; x < WIDTH; x++) {
-            // DrawTextureEx(
-            //     slotTexture,
-            //     (Vector2){startX + x * (SLOT_SIZE + SLOT_SPACING) * uiScale,
-            //               startY + y * (SLOT_SIZE + SLOT_SPACING) * uiScale},
-            //     0.0f, (float)uiScale, WHITE);
             DrawRectangleRoundedLinesEx(
                 (Rectangle){startX + x * (SLOT_SIZE + SLOT_SPACING * uiScale),
                             startY + y * (SLOT_SIZE + SLOT_SPACING * uiScale),

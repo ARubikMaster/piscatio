@@ -128,6 +128,8 @@ void updatePlayer(struct Player *player, Rectangle *colliders,
 
         player->onGround = false;
         for (int i = 0; i < collisionCount; i++) {
+            if (colliders[i].height == 0 && colliders[i].width == 0) continue;
+
             if (collideRect(playerHitboxX, colliders[i])) {
                 x_offset = 0;
             }

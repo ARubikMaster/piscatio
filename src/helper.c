@@ -29,7 +29,7 @@ enum ItemIDs {
 };
 
 double currentTime = 0;
-char *version = "v0.2.0 (ALPHA)";
+char *version = "v0.5.1 (ALPHA)";
 bool devMode = true;
 bool noClip = false;
 bool pause = false;
