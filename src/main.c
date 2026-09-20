@@ -1,3 +1,5 @@
+#include "release.h"
+
 #include <raylib.h>
 #include <stdbool.h>
 #include <stdio.h>

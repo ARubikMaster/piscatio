@@ -1,3 +1,5 @@
+#include "release.h"
+
 #ifndef BOBBER_H
 
 #define BOBBER_H

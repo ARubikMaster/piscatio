@@ -1,10 +1,10 @@
+#include "release.h"
+
 #include <raylib.h>
 #include "world/mapelement.h"
 
 #define GRAVITY 2
 #define DRAG 0.05
-
-#define RELEASE
 
 Vector2 relativeToPixel(float x, float y) {
     int screenWidth = GetRenderWidth();

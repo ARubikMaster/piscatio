@@ -1,3 +1,5 @@
+#include "release.h"
+
 #include "../helper.h"
 #include <raylib.h>
 #include <raymath.h>

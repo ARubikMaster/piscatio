@@ -1,3 +1,5 @@
+#include "release.h"
+
 #include <raylib.h>
 
 struct MapElement {

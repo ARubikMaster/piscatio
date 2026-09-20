@@ -1,3 +1,5 @@
+#include "release.h"
+
 #ifndef MAPELEMENT_H
 #define MAPELEMENT_H
 

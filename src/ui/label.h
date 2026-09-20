@@ -1,3 +1,5 @@
+#include "release.h"
+
 #ifndef LABEL_H
 #define LABEL_H
 

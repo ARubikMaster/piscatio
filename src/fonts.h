@@ -1,3 +1,5 @@
+#include "release.h"
+
 #ifndef FONTS_H
 #define FONTS_H
 

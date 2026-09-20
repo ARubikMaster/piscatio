@@ -1,3 +1,5 @@
+#include "release.h"
+
 #include "inventory.h"
 #include <raylib.h>
 
