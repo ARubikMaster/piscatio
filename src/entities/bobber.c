@@ -96,8 +96,10 @@ void drawBobber(struct Bobber bobber, int offset_y) {
 
     DrawTexture(bobberTexture, bobber.x, bobber.y - offset_y, WHITE);
 
+#ifndef RELEASE
     if (devMode) {
         DrawRectangle(bobber.x, bobber.y, bobber.w, bobber.h,
                       (Color){255, 255, 0, 100});
     }
+#endif
 }

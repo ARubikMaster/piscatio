@@ -4,6 +4,8 @@
 #define GRAVITY 2
 #define DRAG 0.05
 
+#define RELEASE
+
 Vector2 relativeToPixel(float x, float y) {
     int screenWidth = GetRenderWidth();
     int screenHeight = GetRenderHeight();
@@ -30,7 +32,9 @@ enum ItemIDs {
 
 double currentTime = 0;
 char *version = "v0.5.1 (ALPHA)";
+#ifndef RELEASE
 bool devMode = true;
+#endif
 bool noClip = false;
 bool pause = false;
 

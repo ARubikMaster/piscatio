@@ -15,7 +15,9 @@ enum ItemIDs {
 
 extern double currentTime;
 extern char *version;
+#ifndef RELEASE
 extern bool devMode;
+#endif
 extern bool noClip;
 extern bool pause;
 

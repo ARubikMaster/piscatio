@@ -72,6 +72,7 @@ void play() {
 void options() { gameState.STATE = OPTIONS; }
 void quit() { shouldQuit = true; }
 void menu() { gameState.STATE = MAIN_MENU; }
+#ifndef RELEASE
 void devModeSwitch() {
     devMode = !devMode;
     if (!devMode) {
@@ -79,6 +80,7 @@ void devModeSwitch() {
         pause = false;
     }
 }
+#endif
 
 Color timeToSkyColor(int time) {
     int timeToNoon = time < NOON ? NOON - time : time - NOON;
@@ -446,6 +448,7 @@ void drawFrame(void) {
         drawMapElement(element);
     }
 
+#ifndef RELEASE
     if (devMode) {
         for (int i = 0; i < MAX_COLLISIONS; i++) {
             Rectangle collision = collisions[i];
@@ -453,9 +456,11 @@ void drawFrame(void) {
                           collision.height, (Color){255, 0, 0, 100});
         }
     }
+#endif
 
     EndMode2D();
 
+#ifndef RELEASE
     if (devMode) {
         char buffer[256];
         sprintf(buffer,
@@ -465,6 +470,7 @@ void drawFrame(void) {
                 noClip, player.onGround, player.y_vel, pause);
         DrawText(buffer, 10, 10, 20, WHITE);
     }
+#endif
 
     drawInventory(inventory);
 }
@@ -516,8 +522,10 @@ int main(void) {
     // Main menu ui
     struct Label titleLabel =
         initLabel(0.5f, 0.25f, "PISCATIO", WHITE, 100.0f, sekuya);
+#ifndef RELEASE
     struct Label devModeLabel =
         initLabel(0.5f, 0.35f, "dev mode", WHITE, 50.0f, chicoree);
+#endif
     struct Label versionLabel =
         initLabel(0.07f, 0.95f, version, WHITE, 20.0f, chicoree);
     struct Button playButton = initButton(
@@ -535,10 +543,12 @@ int main(void) {
     struct Button menuButton = initButton(
         0.10f, 0.10f, 0.80f, 0.1f, "Back", 0.7f, WHITE,
         (Color){50, 50, 50, 255}, (Color){150, 150, 150, 255}, menu, chicoree);
+#ifndef RELEASE
     struct Button devModeButton =
         initButton(0.10f, 0.25f, 0.35f, 0.1f, "Dev Mode", 0.7f, WHITE,
                    (Color){50, 50, 50, 255}, (Color){150, 150, 150, 255},
                    devModeSwitch, chicoree);
+#endif
     struct Button fullscreenButton =
         initButton(0.55f, 0.25f, 0.35f, 0.1f, "Fullscreen", 0.7f, WHITE,
                    (Color){50, 50, 50, 255}, (Color){150, 150, 150, 255},
@@ -568,10 +578,14 @@ int main(void) {
         } else if (gameState.STATE == OPTIONS) {
             fullscreenButton.text =
                 IsWindowFullscreen() ? "Fullscreen: On" : "Fullscreen: Off";
+#ifndef RELEASE
             devModeButton.text = devMode ? "Dev Mode: On" : "Dev Mode: Off";
+#endif
 
             updateButton(&menuButton, mouseX, mouseY, &requestedCursor);
+#ifndef RELEASE
             updateButton(&devModeButton, mouseX, mouseY, &requestedCursor);
+#endif
             updateButton(&fullscreenButton, mouseX, mouseY, &requestedCursor);
         } else if (gameState.STATE == GAME) {
             updateFrame();
@@ -592,11 +606,15 @@ int main(void) {
             drawButton(playButton, mouseX, mouseY);
             drawButton(optionsButton, mouseX, mouseY);
             drawButton(quitButton, mouseX, mouseY);
+#ifndef RELEASE
             if (devMode)
                 drawLabel(devModeLabel);
+#endif
         } else if (gameState.STATE == OPTIONS) {
             drawButton(menuButton, mouseX, mouseY);
+#ifndef RELEASE
             drawButton(devModeButton, mouseX, mouseY);
+#endif
             drawButton(fullscreenButton, mouseX, mouseY);
         } else if (gameState.STATE == GAME) {
             drawFrame();

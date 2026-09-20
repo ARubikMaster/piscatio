@@ -183,9 +183,11 @@ void updatePlayer(struct Player *player, Rectangle *colliders,
 void drawPlayer(struct Player player, int offset_y) {
     DrawTextureRec(currentTexture, frameRect,
                    (Vector2){player.x, player.y - offset_y}, WHITE);
+#ifndef RELEASE
     if (devMode) {
         DrawRectangle(player.hitBox.x + player.x, player.hitBox.y + player.y,
                       player.hitBox.width, player.hitBox.height,
                       (Color){0, 255, 0, 100});
     }
+#endif
 }
